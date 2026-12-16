@@ -35,8 +35,8 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * wykres prędkości po kilometrach (to samo co w panelu): linia = jak jedzie, przerywane schodki = limit.
- * dotknij / przeciągnij, żeby odczytać km, prędkość i limit.
+ * speed over kilometres (same as the panel): line = how it drives, dashed steps = limit.
+ * touch / drag to read km, speed and limit.
  */
 @Composable
 fun SpeedChart(data: List<List<Double>>, modifier: Modifier = Modifier) {
@@ -76,7 +76,7 @@ fun SpeedChart(data: List<List<Double>>, modifier: Modifier = Modifier) {
             fun x(km: Double) = (km / maxKm * w).toFloat()
             fun y(v: Double) = (h - v / top * h).toFloat()
             for (v in listOf(0.0, top / 2, top)) drawLine(Hp.line, Offset(0f, y(v)), Offset(w, y(v)), 1f)
-            // limit - schodki, przerwa tam, gdzie nie wiadomo
+            // limit - steps, with gaps where it's unknown
             val lim = Path()
             var open = false
             for (i in data.indices) {

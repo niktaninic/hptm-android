@@ -6,7 +6,7 @@ import android.service.quicksettings.TileService
 import cloud.nikt.hptm.ride.Ride
 
 /**
- * kafelek w szybkich ustawieniach: w trakcie jazdy pauza/wznów, a gdy nic nie jedzie - start ostatniego przebiegu.
+ * quick settings tile: pause/resume while driving, and when nothing's driving - start the last ride.
  */
 class QuickTile : TileService() {
     override fun onStartListening() {
@@ -24,7 +24,7 @@ class QuickTile : TileService() {
             val r = try { Ride.fromJson(file.readText()) } catch (_: Exception) { null } ?: return
             MockService.drive(this, r)
         }
-        // stan zmieni się za chwilę
+        // the state changes in a moment
         qsTile?.let { it.state = if (s.running && !s.paused) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE; it.updateTile() }
     }
 

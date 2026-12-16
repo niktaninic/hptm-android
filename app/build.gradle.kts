@@ -17,7 +17,7 @@ android {
         targetSdk = 37
         versionCode = providers.gradleProperty("hptmVersionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("hptmVersionName").orNull ?: "0.1.0"
-        // telefon (arm64) i emulator / android w vm (x86_64). bez tego maplibre wciska biblioteki dla 4 architektur
+        // phone (arm64) and emulator / android in a vm (x86_64). otherwise maplibre ships libraries for 4 architectures
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         buildConfigField("String", "SERVER_URL", "\"${providers.gradleProperty("serverUrl").get()}\"")
     }
@@ -32,7 +32,7 @@ android {
         compose = true
         buildConfig = true
     }
-    // zrzuty ekranów na JVM (Robolectric + Roborazzi) - app/src/test/zrzuty/
+    // screenshots on the JVM (Robolectric + Roborazzi) - app/src/test/zrzuty/
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -53,9 +53,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.sse)
     implementation(libs.serialization.json)
-    // mapa z naszego serwera (kafelki wektorowe z wersją, ciemny/jasny styl)
+    // map from our server (versioned vector tiles, dark/light style)
     implementation(libs.maplibre)
-    // usługa lokalizacji Google Play (Mapy, Bump...) - bez setMockMode miesza prawdziwą pozycję z naszą
+    // Google Play location service (Maps, Bump...) - without setMockMode it mixes the real position with ours
     implementation(libs.play.location)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)

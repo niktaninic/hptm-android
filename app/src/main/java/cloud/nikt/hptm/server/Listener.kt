@@ -20,9 +20,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /**
- * realtime PocketBase: GET /api/realtime (SSE) → PB_CONNECT z clientId → POST /api/realtime z subskrypcją
- * „devices/<id>”. każda zmiana rekordu urządzenia przychodzi jako zdarzenie; wyciągamy z niego polecenie.
- * po zerwaniu łączy się ponownie (z przerwą rosnącą do minuty).
+ * PocketBase realtime: GET /api/realtime (SSE) → PB_CONNECT with a clientId → POST /api/realtime subscribing
+ * to "devices/<id>". every change to the device record arrives as an event; we pull the command out of it.
+ * reconnects after a drop (with a backoff growing up to a minute).
  */
 class Listener(
     private val api: Api,
@@ -46,7 +46,7 @@ class Listener(
         }
     }
 
-    /** jedno połączenie; wraca, gdy się zerwie. true = było udane połączenie. */
+    /** one connection; returns when it drops. true = it did connect. */
     private suspend fun connect(): Boolean = suspendCancellableCoroutine { cont ->
         var connected = false
         val r = Request.Builder().url(server().trimEnd('/') + "/api/realtime").header("Accept", "text/event-stream").build()
@@ -85,7 +85,7 @@ class Listener(
     }
 
     companion object {
-        /** Z danych zdarzenia {action, record:{command:{...}}} */
+        /** from event data {action, record:{command:{...}}} */
         fun parseCommand(data: String): Command? = try {
             val rec = json.parseToJsonElement(data).jsonObject["record"] as? JsonObject
             (rec?.get("command") as? JsonObject)?.let { json.decodeFromJsonElement(Command.serializer(), it) }

@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/** ikony jak w panelu www: kreska 1.75 na siatce 24, ścieżki SVG (okręgi zapisane łukami). */
+/** icons like the web panel: 1.75 stroke on a 24 grid, SVG paths (circles written as arcs). */
 private fun icon(name: String, vararg paths: String): ImageVector {
     val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     for (d in paths) b.addPath(

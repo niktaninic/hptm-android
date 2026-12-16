@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             HptmTheme(AppModel.accent) {
-                // Surface ustawia kolor tekstu (bez niej zwykły Text jest czarny na ciemnym tle)
+                // Surface sets the text colour (without it a plain Text is black on the dark background)
                 Surface(color = MaterialTheme.colorScheme.background) { HptmApp() }
             }
         }
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
-    /** hptm://pair?s=...&c=... z aparatu (kod QR w panelu) */
+    /** hptm://pair?s=...&c=... from the camera (QR code in the panel) */
     private fun handleLink(i: Intent?) {
         val link = i?.data?.toString() ?: return
         if (link.startsWith("hptm://pair")) AppModel.pair(link, Build.MODEL, "${Build.MANUFACTURER} ${Build.MODEL}")

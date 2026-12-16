@@ -29,14 +29,14 @@ import kotlinx.coroutines.flow.update
 import kotlin.math.roundToInt
 
 /**
- * nagrywanie prawdziwej jazdy: gps co sekundę, na koniec leci na serwer jako zwykły przebieg
- * i potem można go odtworzyć na dowolnym telefonie. pozorowanie musi być wtedy wyłączone,
- * inaczej nagrałbyś samego siebie.
+ * recording a real drive: gps every second, at the end it goes to the server as a regular ride
+ * that can be played back on any phone. mock location has to be off meanwhile,
+ * otherwise you'd be recording yourself.
  */
 class RecordService : Service() {
     data class State(val recording: Boolean = false, val points: Int = 0, val meters: Double = 0.0, val startedAt: Long = 0, val kmh: Double = 0.0)
 
-    // próbki lecą od razu na dysk (Recordings), tu tylko to, co trzeba do liczenia na bieżąco
+    // samples go straight to disk (Recordings), here only what's needed for live numbers
     private var last: Location? = null
     private var lastT = Double.NEGATIVE_INFINITY
     private var lastHeading = 0.0
@@ -57,7 +57,7 @@ class RecordService : Service() {
         return START_NOT_STICKY
     }
 
-    @SuppressLint("MissingPermission") // zgoda sprawdzana w UI przed startem
+    @SuppressLint("MissingPermission") // permission is checked in the UI before starting
     private fun start() {
         if (_state.value.recording) return
         val nm = getSystemService(NotificationManager::class.java)
@@ -74,7 +74,7 @@ class RecordService : Service() {
 
     private fun add(l: Location) {
         val mock = if (android.os.Build.VERSION.SDK_INT >= 31) l.isMock else @Suppress("DEPRECATION") l.isFromMockProvider
-        if (mock) return // to nasze własne pozorowanie, nie prawdziwa jazda
+        if (mock) return // that's our own mock, not a real drive
         val sec = l.elapsedRealtimeNanos / 1e9
         if (sec <= lastT) return
         val prev = last
@@ -92,7 +92,7 @@ class RecordService : Service() {
 
     private fun finish(name: String, save: Boolean) {
         client.removeLocationUpdates(callback)
-        // najpierw dysk, potem sieć: nagranie jest bezpieczne, zanim cokolwiek spróbuje je wysłać
+        // disk first, network second: the recording is safe before anything tries to upload it
         val id = Recordings.finish(name, save)
         _state.value = State()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)

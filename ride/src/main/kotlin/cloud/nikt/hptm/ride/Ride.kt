@@ -5,32 +5,32 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * gotowy przebieg jazdy policzony przez serwer: próbki co ~1 s (czas od startu, pozycja, prędkość...).
- * telefon nic nie liczy - tylko interpoluje między próbkami i podaje wynik jako pozorowaną lokalizację.
- * kolumny zamiast listy obiektów: godzina jazdy to ~3600 próbek, a tak JSON jest kilka razy mniejszy.
+ * a ready ride computed by the server: samples every ~1 s (time from start, position, speed...).
+ * the phone computes nothing - it only interpolates between samples and feeds the result as the mock location.
+ * columns instead of a list of objects: an hour of driving is ~3600 samples, and this way the JSON is several times smaller.
  */
 @Serializable
 data class Ride(
     val version: Int = 1,
     val id: String = "",
     val name: String = "",
-    /** po dojechaniu do końca zaczyna od początku (serwer liczy wtedy trasę zamkniętą albo tam i z powrotem) */
+    /** starts over after reaching the end (the server then computes a closed loop or there-and-back) */
     val loop: Boolean = false,
     val samples: Samples,
-    /** odcinki trasy do pokazania na ekranie (nazwa drogi, limit) - opcjonalne */
+    /** route segments to show on screen (road name, limit) - optional */
     val segments: List<Segment> = emptyList(),
 ) {
     init {
         val n = samples.t.size
-        require(n >= 1) { "przebieg bez próbek" }
+        require(n >= 1) { "ride without samples" }
         require(listOf(samples.lat, samples.lon, samples.v, samples.heading, samples.accuracy, samples.alt).all { it.size == n }) {
-            "kolumny próbek mają różne długości"
+            "sample columns have different lengths"
         }
-        for (i in 1 until n) require(samples.t[i] > samples.t[i - 1]) { "czas próbek musi rosnąć (próbka $i)" }
+        for (i in 1 until n) require(samples.t[i] > samples.t[i - 1]) { "sample time must increase (sample $i)" }
     }
 
     val size: Int get() = samples.t.size
-    /** czas trwania przejazdu w sekundach (od pierwszej do ostatniej próbki) */
+    /** ride duration in seconds (first to last sample) */
     val duration: Double get() = samples.t.last() - samples.t.first()
 
     companion object {
@@ -43,27 +43,27 @@ data class Ride(
 
 @Serializable
 class Samples(
-    /** sekundy od startu, rosnąco */
+    /** seconds from start, increasing */
     val t: DoubleArray,
     val lat: DoubleArray,
     val lon: DoubleArray,
-    /** prędkość m/s */
+    /** speed m/s */
     val v: DoubleArray,
-    /** kurs w stopniach 0-360 (0 = północ) */
+    /** heading in degrees 0-360 (0 = north) */
     val heading: DoubleArray,
-    /** dokładność pozioma w metrach (udawana, jak w prawdziwym GPS) */
+    /** horizontal accuracy in metres (faked, like a real GPS) */
     val accuracy: DoubleArray,
-    /** wysokość n.p.m. w metrach */
+    /** altitude above sea level in metres */
     val alt: DoubleArray,
 )
 
 @Serializable
 data class Segment(
-    /** od której sekundy przebiegu */
+    /** from which second of the ride */
     @SerialName("from") val fromT: Double,
     val road: String = "",
-    /** ograniczenie prędkości w km/h (jeśli znane) */
+    /** speed limit in km/h (if known) */
     val limit: Int? = null,
-    /** klasa drogi: city, national, expressway, motorway... */
+    /** road class: city, national, expressway, motorway... */
     @SerialName("class") val roadClass: String = "",
 )

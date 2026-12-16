@@ -17,22 +17,22 @@ import com.google.android.gms.location.LocationServices
 import cloud.nikt.hptm.ride.Position
 
 /**
- * podawanie udawanej lokalizacji przez dostawców testowych LocationManagera (GPS, sieć, fused).
- * działa tylko wtedy, gdy HPTM jest wybrany w Opcjach programisty jako aplikacja do pozorowania lokalizacji -
- * inaczej system rzuca SecurityException.
+ * feeding a fake location through LocationManager test providers (GPS, network, fused).
+ * only works when HPTM is picked as the mock location app in Developer options -
+ * otherwise the system throws SecurityException.
  */
 class MockProvider(private val ctx: Context) {
     private val lm = ctx.getSystemService(LocationManager::class.java)
     private val added = mutableListOf<String>()
 
-    /** Fused z Google Play - z niego biorą lokalizację Mapy Google, Bump i większość apek. */
+    /** Fused from Google Play - Google Maps, Bump and most apps take their location from it. */
     private val google: FusedLocationProviderClient? = try {
         if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ctx) == ConnectionResult.SUCCESS)
             LocationServices.getFusedLocationProviderClient(ctx) else null
     } catch (_: Throwable) { null }
     private var googleEnabled = false
 
-    /** dostawcy, których udajemy. „fused” nie na każdym telefonie da się dodać - wtedy pomijamy. */
+    /** providers we fake. "fused" can't be added on every phone - then we skip it. */
     private val providers = buildList {
         add(LocationManager.GPS_PROVIDER)
         add(LocationManager.NETWORK_PROVIDER)
@@ -40,7 +40,7 @@ class MockProvider(private val ctx: Context) {
     }
 
     fun enable() {
-        // tryb pozorowania w Google Play: od teraz fused podaje tylko nasze pozycje (bez prawdziwego GPS/Wi-Fi)
+        // Google Play mock mode: from now on fused only reports our positions (no real GPS/Wi-Fi)
         google?.let { g ->
             try {
                 g.setMockMode(true)
@@ -57,7 +57,7 @@ class MockProvider(private val ctx: Context) {
                 lm.setTestProviderEnabled(d, true)
                 added += d
             } catch (e: IllegalArgumentException) {
-                // np. fused zarezerwowany przez system - trudno, GPS i sieć wystarczą większości apek
+                // e.g. fused reserved by the system - tough luck, GPS and network are enough for most apps
                 if (d == LocationManager.GPS_PROVIDER) throw e
             }
         }
@@ -97,7 +97,7 @@ class MockProvider(private val ctx: Context) {
                 altitude = p.alt
                 speed = p.v.toFloat()
                 bearing = p.heading.toFloat()
-                // sieć jest mniej dokładna niż GPS
+                // network is less accurate than GPS
                 accuracy = (if (d == LocationManager.NETWORK_PROVIDER) p.accuracy * 4 else p.accuracy).toFloat()
                 verticalAccuracyMeters = (p.accuracy * 1.5).toFloat()
                 speedAccuracyMetersPerSecond = 0.5f
@@ -132,7 +132,7 @@ class MockProvider(private val ctx: Context) {
     }
 
     companion object {
-        /** czy HPTM jest wybrany jako aplikacja do pozorowania lokalizacji. */
+        /** whether HPTM is picked as the mock location app. */
         fun isSelectedMockApp(ctx: Context): Boolean {
             val ops = ctx.getSystemService(AppOpsManager::class.java)
             val mode = if (Build.VERSION.SDK_INT >= 29) {

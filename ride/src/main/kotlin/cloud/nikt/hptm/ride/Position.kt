@@ -1,27 +1,27 @@
 package cloud.nikt.hptm.ride
 
-/** jedna chwila przejazdu - to, co trafia do pozorowanej lokalizacji. */
+/** one moment of the ride - what goes into the mock location. */
 data class Position(
     val lat: Double,
     val lon: Double,
     /** m/s */
     val v: Double,
-    /** stopnie 0-360 */
+    /** degrees 0-360 */
     val heading: Double,
-    /** metry */
+    /** metres */
     val accuracy: Double,
     val alt: Double,
-    /** sekunda przebiegu (w obrębie jednego okrążenia) */
+    /** second of the ride (within one lap) */
     val t: Double,
-    /** 0..1 - ile przebiegu za nami */
+    /** 0..1 - how much of the ride is behind us */
     val progress: Double,
-    /** indeks odcinka z [Ride.segments] albo -1 */
+    /** index into [Ride.segments] or -1 */
     val segment: Int,
 ) {
     val kmh: Double get() = v * 3.6
 }
 
-/** pozycja w danej sekundzie przebiegu: interpolacja liniowa między sąsiednimi próbkami. */
+/** position at a given second of the ride: linear interpolation between neighbouring samples. */
 fun Ride.positionAt(time: Double): Position {
     val p = samples
     val t0 = p.t.first()
@@ -32,7 +32,7 @@ fun Ride.positionAt(time: Double): Position {
     }
     t = t.coerceIn(t0, p.t.last())
 
-    // ostatnia próbka z czasem <= t
+    // last sample with time <= t
     var lo = 0
     var hi = n - 1
     while (lo < hi) {
@@ -63,7 +63,7 @@ fun Ride.segmentAt(t: Double): Int {
     return result
 }
 
-/** interpolacja kąta najkrótszą drogą (350° → 10° przez 0°, a nie przez 180°). */
+/** angle interpolation the short way round (350° → 10° through 0°, not through 180°). */
 internal fun angleLerp(a: Double, b: Double, f: Double): Double {
     var d = (b - a) % 360.0
     if (d > 180) d -= 360 else if (d < -180) d += 360

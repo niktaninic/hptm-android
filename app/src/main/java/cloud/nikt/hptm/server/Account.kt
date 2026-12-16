@@ -4,7 +4,7 @@ import android.content.Context
 import cloud.nikt.hptm.BuildConfig
 import java.io.File
 
-/** adres serwera, token i id urządzenia po sparowaniu (SharedPreferences, prywatne dla apki). */
+/** server url, token and device id after pairing (SharedPreferences, private to the app). */
 class Account(ctx: Context) {
     private val p = ctx.getSharedPreferences("account", Context.MODE_PRIVATE)
 
@@ -24,11 +24,11 @@ class Account(ctx: Context) {
     var name: String?
         get() = p.getString("name", null)
         set(v) = p.edit().putString("name", v).apply()
-    /** numer ostatnio wykonanego polecenia z panelu (żeby nie wykonać drugi raz po ponownym połączeniu) */
+    /** number of the last executed panel command (so it doesn't run twice after a reconnect) */
     var lastCommand: Long
         get() = p.getLong("last_command", 0)
         set(v) = p.edit().putLong("last_command", v).apply()
-    /** czy trzymać stałe połączenie z panelem (nasłuch w usłudze) */
+    /** whether to keep a permanent connection to the panel (listening in the service) */
     var listen: Boolean
         get() = p.getBoolean("listen", true)
         set(v) = p.edit().putBoolean("listen", v).apply()
@@ -40,8 +40,8 @@ class Account(ctx: Context) {
     }
 
     /**
-     * wersja z polskimi nazwami trzymała parowanie w „konto” - przenosimy, żeby po aktualizacji
-     * nie parować telefonu od nowa (konto urządzenia na serwerze zostaje to samo).
+     * the version with polish names kept pairing in "konto" - move it over, so an update doesn't
+     * mean pairing the phone again (the device account on the server stays the same).
      */
     private fun migrateLegacy(ctx: Context) {
         val old = ctx.getSharedPreferences("konto", Context.MODE_PRIVATE)
@@ -54,7 +54,7 @@ class Account(ctx: Context) {
             putBoolean("listen", old.getBoolean("nasluch", true))
         }.apply()
         old.edit().clear().apply()
-        // ostatni przebieg w starym formacie i tak się nie wczyta
+        // the last ride in the old format won't load anyway
         File(ctx.filesDir, "ostatni-przebieg.json").delete()
     }
 }

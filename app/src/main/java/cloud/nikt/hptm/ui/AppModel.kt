@@ -38,7 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** jeden punkt trasy w formularzu: wpisany tekst, wybrane miejsce, podpowiedzi z wyszukiwarki. */
+/** one route point in the form: typed text, chosen place, search suggestions. */
 class PointField(text: String = "", place: Place? = null) {
     var text by mutableStateOf(text)
     var place by mutableStateOf(place)
@@ -53,7 +53,7 @@ val CLASS_LABELS get() = mapOf(
     "national" to t("krajowa"), "expressway" to t("ekspresowa"), "motorway" to t("autostrada"),
 )
 
-/** stan ekranów (żyje tyle co proces - po obrocie ekranu nic nie znika). */
+/** screen state (lives as long as the process - nothing disappears on rotation). */
 object AppModel {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     lateinit var account: Account
@@ -77,7 +77,7 @@ object AppModel {
         marker = prefs().getString("marker", null) ?: "arrow"
     }
 
-    /** znaki przy trasie: all · key (światła, fotoradary, przejazdy, STOP) · none */
+    /** signs along the route: all · key (lights, speed cameras, rail crossings, STOP) · none */
     var signs by mutableStateOf("all")
         private set
     fun updateSigns(v: String) {
@@ -85,7 +85,7 @@ object AppModel {
         prefs().edit().putString("signs", v).apply()
     }
 
-    /** pozycja na mapie: arrow · dot */
+    /** position on the map: arrow · dot */
     var marker by mutableStateOf("arrow")
         private set
     fun updateMarker(v: String) {
@@ -95,7 +95,7 @@ object AppModel {
 
     var greenWave by mutableStateOf(false)
 
-    // --- własne profile prędkości (wspólne z panelem)
+    // --- custom speed profiles (shared with the panel)
     var presets by mutableStateOf<List<Preset>>(emptyList())
     var preset by mutableStateOf<String?>(null)
     fun loadPresets() = scope.launch { runCatching { presets = api.presets() } }
@@ -112,17 +112,17 @@ object AppModel {
         if (preset == p.id) preset = null
     }
 
-    // --- nagrane jazdy
+    // --- recorded drives
     var recorded by mutableStateOf<List<Recorded>>(emptyList())
     fun loadRecorded() = scope.launch { runCatching { recorded = api.recorded() } }
-    /** nagrania czekające na wysłanie (pliki w Recordings) i odrzucone przez serwer */
+    /** recordings waiting to upload (files in Recordings) and ones rejected by the server */
     var pendingRecordings by mutableStateOf(0)
     var rejectedRecordings by mutableStateOf(0)
     private var flushJob: kotlinx.coroutines.Job? = null
 
     /**
-     * wysyła wszystko, co czeka na dysku. brak sieci / serwer leży → próbuje dalej co 30 s, 1, 2, 4… max 15 min,
-     * dopóki coś zostało. serwer mówi „nie” (4xx) → plik zostaje jako odrzucony, nie męczymy.
+     * uploads everything waiting on disk. no network / server down → keeps trying every 30 s, 1, 2, 4… max 15 min,
+     * while anything is left. the server says "no" (4xx) → the file stays as rejected, we stop pestering.
      */
     fun flushRecordings() {
         Recordings.init(app)
@@ -144,7 +144,7 @@ object AppModel {
                             message = t("serwer odrzucił nagranie: {error}", "error" to e.message)
                         } else failed = true
                     } catch (_: Exception) {
-                        failed = true // brak sieci itp.
+                        failed = true // no network etc.
                     }
                     refreshPending()
                 }
@@ -164,7 +164,7 @@ object AppModel {
 
     fun playRecorded(ctx: Context, r: Recorded) = safely { MockService.drive(ctx, api.ride(r.id)) }
 
-    /** kolor akcentu (jak w panelu) */
+    /** accent colour (same as the panel) */
     var accent by mutableStateOf(ACCENTS[0].first)
         private set
     fun updateAccent(name: String) {
@@ -174,7 +174,7 @@ object AppModel {
 
     val poiAvailable get() = profiles?.features?.get("poi") == true
 
-    /** znaki przy przebiegach (po id), pobierane raz */
+    /** signs along rides (by id), fetched once */
     val poi = mutableStateMapOf<String, POIList>()
     fun loadPoi(ride: String) {
         if (ride.isEmpty() || poi.containsKey(ride) || !paired) return
@@ -182,7 +182,7 @@ object AppModel {
         scope.launch { runCatching { api.poi(ride) }.onSuccess { poi[ride] = it }.onFailure { poi.remove(ride) } }
     }
 
-    /** warstwa natężenia ruchu na mapie (TomTom przez serwer) */
+    /** traffic layer on the map (TomTom via the server) */
     var showTraffic by mutableStateOf(true)
         private set
     fun updateShowTraffic(on: Boolean) {
@@ -209,20 +209,20 @@ object AppModel {
     var message by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
 
-    // --- formularz trasy
+    // --- route form
     val points = mutableStateListOf(PointField(), PointField())
     var profile by mutableStateOf("normal")
-    var classes by mutableStateOf<Map<String, SpeedRange>>(emptyMap()) // nadpisane suwakami
+    var classes by mutableStateOf<Map<String, SpeedRange>>(emptyMap()) // overridden with the sliders
     var loop by mutableStateOf(false)
     var roundTrip by mutableStateOf(false)
     var profiles by mutableStateOf<Profiles?>(null)
     var result by mutableStateOf<RideResult?>(null)
     var saved by mutableStateOf<List<SavedRoute>>(emptyList())
-    /** start o godzinie (null = teraz) - od tego zależy tłok na drogach */
+    /** start at a time (null = now) - traffic depends on it */
     var startAt by mutableStateOf<LocalDateTime?>(null)
-    /** zaplanowany start tego telefonu (z serwera) */
+    /** this phone's scheduled start (from the server) */
     var scheduled by mutableStateOf<Scheduled?>(null)
-    /** stacje paliw przy policzonej trasie */
+    /** fuel stations along the computed route */
     var stations by mutableStateOf<List<Station>?>(null)
 
     private fun safely(block: suspend () -> Unit) {
@@ -317,7 +317,7 @@ object AppModel {
         safely { result = api.compute(r) }
     }
 
-    /** start trasy później niż za minutę - wtedy „Jedź” planuje start na serwerze. */
+    /** route start more than a minute from now - then "Drive" schedules the start on the server. */
     fun departureLater(): Instant? {
         val d = result?.departure?.takeIf { it.isNotEmpty() } ?: return null
         val at = try { Instant.parse(d) } catch (_: Exception) { return null }
@@ -337,9 +337,9 @@ object AppModel {
         }
     }
 
-    // --- postoje, stacje, przerwy
+    // --- stops, stations, breaks
 
-    /** ustaw postój (minuty) w punkcie pośrednim. */
+    /** set a stop (minutes) at a via point. */
     fun setStop(p: PointField, minutes: Int) {
         val pl = p.place ?: return
         p.place = pl.copy(stopS = minutes.coerceIn(0, 720) * 60.0, kind = pl.kind.ifEmpty { "stop" })
@@ -356,7 +356,7 @@ object AppModel {
         return st
     }
 
-    /** nowy punkt pośredni na swoim miejscu wzdłuż policzonej trasy. */
+    /** new via point in its place along the computed route. */
     private fun insertVia(place: Place) {
         val line = result?.line.orEmpty()
         val vias = points.subList(1, points.size - 1).filter { it.place != null }.toMutableList()
@@ -372,7 +372,7 @@ object AppModel {
         recompute()
     }
 
-    /** przerwy co ~2 h jazdy na stacjach najbliżej tych miejsc (15 min). */
+    /** breaks every ~2 h of driving at the stations nearest those spots (15 min). */
     fun addBreaks() = safely {
         val r = result ?: return@safely
         val st = stations()
@@ -431,7 +431,7 @@ object AppModel {
     }
 }
 
-/** ile metrów od startu wzdłuż linii [[lat, lon], ...] leży punkt (rzut na najbliższy odcinek). */
+/** how many metres from the start along the line [[lat, lon], ...] a point lies (projection onto the nearest segment). */
 fun along(line: List<List<Double>>, p: Place): Double {
     var cum = 0.0
     var best = 0.0

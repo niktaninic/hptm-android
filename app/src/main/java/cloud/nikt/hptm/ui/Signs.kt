@@ -11,15 +11,15 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * znaki przy trasie (sygnalizacja, STOP, ustąp, przejście, przejazd, fotoradar) - rysowane raz, tak samo jak w panelu.
- * siatka 24 jednostek, bitmapa [px] na bok (na mapie i w liście).
+ * signs along the route (traffic light, STOP, give way, crossing, rail crossing, speed camera) - drawn once, same as the panel.
+ * 24-unit grid, a bitmap [px] per side (on the map and in lists).
  */
 object Signs {
     private val cache = HashMap<String, Bitmap>()
 
     fun bitmap(kind: String, px: Int = 72): Bitmap = cache.getOrPut("$kind@$px") { draw(kind, px) }
 
-    /** strzałka pozycji (kurs) w kolorze akcentu. */
+    /** position arrow (heading) in the accent colour. */
     fun arrow(color: Int, px: Int = 84): Bitmap = cache.getOrPut("arrow$color@$px") {
         val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
@@ -30,7 +30,7 @@ object Signs {
         b
     }
 
-    /** kropka pozycji (bez kursu) */
+    /** position dot (no heading) */
     fun dot(color: Int, px: Int = 84): Bitmap = cache.getOrPut("dot$color@$px") {
         val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)

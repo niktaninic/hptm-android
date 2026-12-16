@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AlongTest {
-    // linia na północ: 0,0 → 0,1° szer. (~11,1 km) → 0,2° (~22,2 km)
+    // line heading north: 0,0 → 0.1° lat (~11.1 km) → 0.2° (~22.2 km)
     private val line = listOf(listOf(54.0, 18.7), listOf(54.1, 18.7), listOf(54.2, 18.7))
 
     @Test fun pointsOrderedAlongLine() {

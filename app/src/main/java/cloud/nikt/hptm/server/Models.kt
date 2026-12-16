@@ -13,16 +13,16 @@ data class Place(
     val description: String = "",
     val lat: Double,
     val lon: Double,
-    /** postój w tym punkcie (sekundy) i rodzaj: fuel, break, stop */
+    /** stop at this point (seconds) and its kind: fuel, break, stop */
     @SerialName("stop_s") val stopS: Double = 0.0,
     val kind: String = "",
 )
 
-/** stacja paliw przy trasie (km - gdzie na trasie, off - metry od linii). */
+/** fuel station along the route (km - where on the route, off - metres from the line). */
 @Serializable
 data class Station(val name: String = "", val brand: String = "", val lat: Double, val lon: Double, val km: Double = 0.0, val off: Double = 0.0)
 
-/** znak przy trasie z OSM: signal · stop · give_way · crossing · rail · camera. */
+/** sign along the route from OSM: signal · stop · give_way · crossing · rail · camera. */
 @Serializable
 data class POI(val kind: String, val lat: Double, val lon: Double, val km: Double = 0.0, val maxspeed: String = "")
 
@@ -34,7 +34,7 @@ val POI_LABELS get() = linkedMapOf(
     "camera" to t("fotoradar"), "crossing" to t("przejście"),
 )
 
-/** zaplanowany start (serwer sam wyśle „jedź” o godzinie [at]). */
+/** scheduled start (the server sends "drive" at [at] by itself). */
 @Serializable
 data class Scheduled(val ride: String = "", val at: String = "", val rate: Double = 0.0)
 
@@ -50,17 +50,17 @@ data class RideRequest(
     val loop: Boolean = false,
     @SerialName("round_trip") val roundTrip: Boolean = false,
     val source: String? = null,
-    /** RFC 3339; null = teraz (od tego zależy tłok na drogach) */
+    /** RFC 3339; null = now (traffic depends on it) */
     val departure: String? = null,
-    /** zielona fala: po zielonym kolejne światła prawie zawsze też zielone */
+    /** green wave: after a green, the next lights are almost always green too */
     @SerialName("green_wave") val greenWave: Boolean = false,
 )
 
-/** własny profil prędkości (wspólny z panelem) */
+/** custom speed profile (shared with the panel) */
 @Serializable
 data class Preset(val id: String = "", val name: String, val base: String, val classes: Map<String, SpeedRange> = emptyMap())
 
-/** nagrana jazda na serwerze */
+/** recorded drive on the server */
 @Serializable
 data class Recorded(val id: String, val name: String = "", val summary: RideSummary = RideSummary())
 
@@ -72,7 +72,7 @@ data class RideSummary(
     @SerialName("avg_kmh") val avgKmh: Double = 0.0,
     val stops: Int = 0,
     val source: String = "",
-    /** średni tłok 0 (pusto) ... 1 (korki) */
+    /** average traffic 0 (empty) ... 1 (jammed) */
     val traffic: Double = 0.0,
     val overtakes: Int = 0,
 )
@@ -82,12 +82,12 @@ data class RideResult(
     val id: String,
     val name: String = "",
     val summary: RideSummary = RideSummary(),
-    /** [[lat, lon], ...] uproszczona linia do mapy */
+    /** [[lat, lon], ...] simplified line for the map */
     val line: List<List<Double>> = emptyList(),
     val departure: String = "",
-    /** prawdziwy ruch z TomTom */
+    /** real traffic from TomTom */
     val live: Boolean = false,
-    /** wykres: [km, km/h, limit] */
+    /** chart: [km, km/h, limit] */
     val speed: List<List<Double>> = emptyList(),
 )
 
@@ -117,7 +117,7 @@ data class SavedRoute(
     val settings: RouteSettings = RouteSettings(),
 )
 
-/** polecenie z panelu (pole „command” w rekordzie urządzenia). */
+/** command from the panel (the "command" field of the device record). */
 @Serializable
 data class Command(
     val seq: Long = 0,
@@ -133,7 +133,7 @@ data class ReportedPosition(val lat: Double, val lon: Double, val v: Double, val
 @Serializable
 data class DeviceState(val state: String, val ride: String = "", val position: ReportedPosition? = null)
 
-/** link z kodu QR: hptm://pair?s=<serwer>&c=<kod> */
+/** link from the QR code: hptm://pair?s=<server>&c=<code> */
 data class PairingLink(val server: String, val code: String) {
     companion object {
         fun parse(link: String): PairingLink? {

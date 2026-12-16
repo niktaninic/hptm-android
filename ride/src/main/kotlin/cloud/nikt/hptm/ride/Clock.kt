@@ -1,8 +1,8 @@
 package cloud.nikt.hptm.ride
 
 /**
- * czas przebiegu: ile sekund „przejechaliśmy”, z pauzą, przyspieszeniem (×2, ×5...) i przewijaniem.
- * [now] to monotoniczny zegar w milisekundach (na Androidzie SystemClock.elapsedRealtime).
+ * ride time: how many seconds we've "driven", with pause, speed-up (×2, ×5...) and seeking.
+ * [now] is a monotonic clock in milliseconds (SystemClock.elapsedRealtime on Android).
  */
 class Clock(private val now: () -> Long) {
     var rate: Double = 1.0
@@ -27,7 +27,7 @@ class Clock(private val now: () -> Long) {
     }
 
     fun setRate(newRate: Double) {
-        require(newRate > 0) { "tempo musi być dodatnie" }
+        require(newRate > 0) { "rate must be positive" }
         baseSim = time()
         baseReal = now()
         rate = newRate
@@ -39,7 +39,7 @@ class Clock(private val now: () -> Long) {
     }
 }
 
-/** przebieg + zegar: co chwilę pytasz o [position], a [finished] mówi, że dojechaliśmy (bez pętli). */
+/** ride + clock: keep asking for [position], [finished] says we've arrived (when not looping). */
 class Player(val ride: Ride, val clock: Clock) {
     fun position(): Position = ride.positionAt(clock.time())
     val finished: Boolean get() = !ride.loop && clock.time() >= ride.duration

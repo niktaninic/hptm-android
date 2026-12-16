@@ -12,13 +12,13 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * nagrania na dysku. nic nie siedzi tylko w ramie:
- *  - w trakcie jazdy każda próbka leci od razu do `current.csv` (flush co 5, fsync co 30)
- *  - „zakończ” zamienia go na `pending/<id>.csv` + `<id>.name` i dopiero wtedy coś próbuje wysłać
- *  - wysłane = usunięte, niewysłane czekają (ponawianie w AppModel), odrzucone przez serwer → `.rejected`
- *  - jak apka / telefon padnie w trakcie, przy następnym starcie `current.csv` staje się „przerwanym nagraniem”
+ * recordings on disk. nothing lives only in RAM:
+ *  - while driving every sample goes straight to `current.csv` (flush every 5, fsync every 30)
+ *  - "finish" turns it into `pending/<id>.csv` + `<id>.name`, and only then does anything try to upload
+ *  - uploaded = deleted, not uploaded = waits (retries in AppModel), rejected by the server → `.rejected`
+ *  - if the app / phone dies mid-drive, `current.csv` becomes an "interrupted recording" on next start
  *
- * id nadaje telefon, więc ponowiona wysyłka po zerwanym połączeniu nie zrobi na serwerze duplikatu.
+ * the phone picks the id, so a retried upload after a dropped connection doesn't make a duplicate on the server.
  */
 object Recordings {
     private lateinit var dir: File
@@ -42,7 +42,7 @@ object Recordings {
         lines = 0
     }
 
-    /** t (s), lat, lon, v (m/s), kurs, dokładność, wysokość */
+    /** t (s), lat, lon, v (m/s), heading, accuracy, altitude */
     @Synchronized
     fun append(t: Double, lat: Double, lon: Double, v: Double, heading: Double, acc: Double, alt: Double) {
         val w = out ?: return
@@ -59,7 +59,7 @@ object Recordings {
         stream = null
     }
 
-    /** koniec nagrywania: save = do kolejki wysyłki, inaczej do kosza. zwraca id albo null (za krótkie / wyrzucone). */
+    /** end of recording: save = into the upload queue, otherwise the bin. returns the id or null (too short / discarded). */
     @Synchronized
     fun finish(name: String, save: Boolean): String? {
         close()
@@ -78,7 +78,7 @@ object Recordings {
         return id
     }
 
-    /** po padzie w trakcie nagrywania: to, co zdążyło się zapisać, idzie do wysłania */
+    /** after a crash mid-recording: whatever made it to disk gets uploaded */
     fun recoverInterrupted(recording: Boolean) {
         if (recording || !current.exists()) return
         finish(t("przerwane nagranie") + " " + SimpleDateFormat("dd.MM HH:mm", Locale.ROOT).format(Date(current.lastModified())), save = true)
@@ -96,7 +96,7 @@ object Recordings {
         var last = Double.NEGATIVE_INFINITY
         File(pendingDir, "$id.csv").forEachLine { line ->
             val p = line.split(',')
-            if (p.size != 7) return@forEachLine // urwana ostatnia linia po padzie
+            if (p.size != 7) return@forEachLine // last line cut off by a crash
             val v = p.map { it.toDoubleOrNull() ?: return@forEachLine }
             if (v[0] <= last) return@forEachLine
             last = v[0]
@@ -113,7 +113,7 @@ object Recordings {
         File(pendingDir, "$id.name").delete()
     }
 
-    /** serwer powiedział „nie” (np. krzywe dane) - nie męczymy go dalej, ale pliku nie kasujemy */
+    /** the server said "no" (e.g. bad data) - stop pestering it, but keep the file */
     fun reject(id: String) {
         File(pendingDir, "$id.csv").renameTo(File(pendingDir, "$id.rejected"))
     }

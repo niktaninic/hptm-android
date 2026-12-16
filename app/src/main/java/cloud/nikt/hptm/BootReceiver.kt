@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import cloud.nikt.hptm.server.Account
 
-/** po włączeniu telefonu (i po aktualizacji apki) wraca nasłuch poleceń z panelu. */
+/** after the phone boots (and after an app update) listening for panel commands comes back. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val a = Account(ctx)

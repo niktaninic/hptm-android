@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 
 class ServerError(val code: Int, message: String) : IOException(message)
 
-/** klient serwera HPTM. całe liczenie dzieje się tam - tu tylko zapytania. */
+/** HPTM server client. all the computing happens there - here it's just requests. */
 class Api(
     private val server: () -> String,
     private val token: () -> String?,
@@ -27,7 +27,7 @@ class Api(
     companion object {
         val defaultClient: OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(120, TimeUnit.SECONDS) // liczenie długiej trasy
+            .readTimeout(120, TimeUnit.SECONDS) // computing a long route
             .build()
         private val JSON_MT = "application/json".toMediaType()
     }
@@ -60,7 +60,7 @@ class Api(
     @Serializable private data class SearchResults(val results: List<Place> = emptyList())
     @Serializable private data class Page<T>(val items: List<T> = emptyList())
 
-    /** zwraca (token, id urządzenia). */
+    /** returns (token, device id). */
     suspend fun pair(code: String, name: String, model: String): Pair<String, String> {
         val o = json.parseToJsonElement(post("/api/hptm/pair", json.encodeToString(PairBody.serializer(), PairBody(code, name, model)))).jsonObject
         val token = o["token"]!!.jsonPrimitive.content
@@ -87,7 +87,7 @@ class Api(
         json.decodeFromString(Page.serializer(SavedRoute.serializer()), get("/api/collections/routes/records?sort=-updated&perPage=200")).items
 
     suspend fun saveRoute(r: SavedRoute): SavedRoute {
-        // PocketBase sam nada id - puste pole wyrzucamy
+        // PocketBase assigns the id itself - drop the empty field
         val body = json.encodeToJsonElement(SavedRoute.serializer(), r).jsonObject.filterKeys { it != "id" }.let { JsonObject(it).toString() }
         return json.decodeFromString(SavedRoute.serializer(), post("/api/collections/routes/records", body))
     }
@@ -113,7 +113,7 @@ class Api(
         execute(request("/api/collections/routes/records/$id").delete().build())
     }
 
-    /** odświeżenie tokenu urządzenia (ważny rok; odświeżamy przy starcie). */
+    /** refresh the device token (valid for a year; refreshed on start). */
     suspend fun refreshToken(): String {
         val o = json.parseToJsonElement(post("/api/collections/devices/auth-refresh", "{}")).jsonObject
         return o["token"]!!.jsonPrimitive.content
@@ -121,8 +121,8 @@ class Api(
 
     @Serializable private data class Stations(val stations: List<Station> = emptyList())
 
-    /** stacje paliw wzdłuż policzonego przebiegu. */
-    /** nagrana prawdziwa jazda → przebieg na serwerze (zwraca jego id) */
+    /** fuel stations along a computed ride. */
+    /** a recorded real drive → a ride on the server (returns its id) */
     suspend fun uploadRecording(id: String, name: String, samples: cloud.nikt.hptm.ride.Samples): String {
         val body = kotlinx.serialization.json.buildJsonObject {
             put("id", kotlinx.serialization.json.JsonPrimitive(id))
@@ -137,7 +137,7 @@ class Api(
 
     suspend fun stations(ride: String): List<Station> = json.decodeFromString(Stations.serializer(), get("/api/hptm/rides/$ride/fuel")).stations
 
-    /** zaplanuj start tego telefonu (serwer wyśle „jedź” o godzinie). */
+    /** schedule this phone's start (the server sends "drive" at that time). */
     suspend fun schedule(device: String, s: Scheduled) {
         post("/api/hptm/devices/$device/schedule", json.encodeToString(Scheduled.serializer(), s))
     }
@@ -146,14 +146,14 @@ class Api(
         execute(request("/api/hptm/devices/$device/schedule").delete().build())
     }
 
-    /** zaplanowany start z rekordu urządzenia (null = nic). */
+    /** scheduled start from the device record (null = none). */
     suspend fun scheduled(device: String): Scheduled? {
         val o = json.parseToJsonElement(get("/api/collections/devices/records/$device")).jsonObject
         val s = o["scheduled"] as? JsonObject ?: return null
         return json.decodeFromJsonElement(Scheduled.serializer(), s).takeIf { it.ride.isNotEmpty() }
     }
 
-    /** aktualne polecenie z rekordu urządzenia (przy starcie, zanim złapiemy realtime). */
+    /** current command from the device record (on start, before realtime catches up). */
     suspend fun command(device: String): Command? {
         val o = json.parseToJsonElement(get("/api/collections/devices/records/$device")).jsonObject
         val c = o["command"] as? JsonObject ?: return null

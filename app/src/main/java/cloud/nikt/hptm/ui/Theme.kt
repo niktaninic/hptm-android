@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.sp
 import cloud.nikt.hptm.R
 
 /*
- * „Tachograf” - ten sam wygląd co panel www: grafitowy asfalt, jeden akcent (żółty jak znak, zmienialny),
- * wąski krój na nagłówkach, cyfry jak z licznika, podział kreskami zamiast kart z cieniem.
+ * "Tachograph" - same look as the web panel: graphite asphalt, one accent (road-sign yellow, changeable),
+ * a condensed face for headings, digits like a speedometer, lines instead of cards with shadows.
  */
 object Hp {
     val bg = Color(0xFF0E0F0C)
@@ -59,7 +59,7 @@ object Hp {
     val done = Color(0xFF63B3FF)
 }
 
-/** kolory akcentu do wyboru (jak w panelu): kolor i tekst na nim. */
+/** accent colours to pick from (same as the panel): colour and the text on it. */
 val ACCENTS = listOf(
     "znak" to (Color(0xFFFFC61A) to Color(0xFF171300)),
     "neon" to (Color(0xFF3EF0C8) to Color(0xFF00140F)),
@@ -111,9 +111,9 @@ fun HptmTheme(accent: String, content: @Composable () -> Unit) {
     )
 }
 
-// ---------------------------------------------------------------- klocki
+// ---------------------------------------------------------------- building blocks
 
-/** nagłówek sekcji: „01 ─── JAZDA ────” */
+/** section header: "01 ─── DRIVE ────" */
 @Composable
 fun SectionTitle(no: String?, title: String, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -128,17 +128,17 @@ fun SectionTitle(no: String?, title: String, trailing: @Composable RowScope.() -
     }
 }
 
-/** mały napis wersalikami (etykiety, jednostki). */
+/** small caps text (labels, units). */
 @Composable
 fun Caps(text: String, modifier: Modifier = Modifier, color: Color = Hp.faint, size: TextUnit = 11.sp) {
     Text(text.uppercase(), modifier, fontFamily = Cond, fontWeight = FontWeight.SemiBold, fontSize = size, letterSpacing = (size.value * 0.13f).sp, color = color)
 }
 
-/** kreska między sekcjami. */
+/** line between sections. */
 @Composable
 fun Rule(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.dp).background(Hp.line))
 
-/** przycisk: prostokąt z cienką ramką; primary - pełny akcent. */
+/** button: rectangle with a thin border; primary - solid accent. */
 @Composable
 fun HButton(
     text: String?,
@@ -176,7 +176,7 @@ fun HButton(
     }
 }
 
-/** przełącznik z kilku pól w jednej ramce (styl jazdy, tempo). */
+/** a switch of several cells in one frame (driving style, rate). */
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, modifier: Modifier = Modifier, mono: Boolean = false) {
     val a = MaterialTheme.colorScheme.primary
@@ -199,7 +199,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T?, onSelect: (T) ->
     }
 }
 
-/** odczyt liczby z podpisem pod spodem (arkusz wyniku, licznik jazdy). */
+/** a number with a caption below (result sheet, ride readout). */
 @Composable
 fun Stat(value: String, label: String, modifier: Modifier = Modifier, size: TextUnit = 17.sp) {
     Column(modifier) {
@@ -208,7 +208,7 @@ fun Stat(value: String, label: String, modifier: Modifier = Modifier, size: Text
     }
 }
 
-/** ramka „arkusza” - komórki rozdzielone kreskami. */
+/** "sheet" frame - cells split by lines. */
 @Composable
 fun Sheet(cells: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().border(1.dp, Hp.line)) {
@@ -219,7 +219,7 @@ fun Sheet(cells: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     }
 }
 
-/** znak firmowy: HPTM + pasy ostrzegawcze. */
+/** brand mark: HPTM + hazard stripes. */
 @Composable
 fun Brand(sub: String) {
     val a = MaterialTheme.colorScheme.primary

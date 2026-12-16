@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 
-/** nagranie ma przeżyć brak sieci i pad apki w trakcie - wszystko leży na dysku */
+/** a recording has to survive no network and an app crash mid-drive - everything lives on disk */
 @RunWith(RobolectricTestRunner::class)
 class RecordingsTest {
     private fun ride(n: Int) {

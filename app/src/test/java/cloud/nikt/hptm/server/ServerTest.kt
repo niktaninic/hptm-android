@@ -86,7 +86,7 @@ class ServerTest {
         assertEquals(5, r.summary.overtakes)
         assertEquals("duży ruch", trafficLabel(r.summary.traffic))
         assertTrue(r.live)
-        // postój w punkcie idzie do serwera jako stop_s
+        // a stop at a point goes to the server as stop_s
         val body = json.encodeToString(RideRequest.serializer(), RideRequest(points = listOf(Place("a", lat = 1.0, lon = 2.0, stopS = 600.0, kind = "fuel"), Place("b", lat = 1.0, lon = 3.0)), departure = "2026-12-18T15:30:00Z"))
         assertTrue(body, body.contains("\"stop_s\":600.0") && body.contains("\"kind\":\"fuel\"") && body.contains("\"departure\""))
     }

@@ -42,8 +42,8 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 /**
- * kafelki ruchu (/map/traffic) wymagają zalogowania - MapLibre pobiera je przez OkHttp, więc dokładamy token
- * urządzenia tylko do zapytań na nasz serwer o te kafelki. ustawiane raz na proces.
+ * traffic tiles (/map/traffic) need auth - MapLibre fetches them with OkHttp, so we add the device token
+ * only to requests for those tiles on our server. set once per process.
  */
 private var httpReady = false
 private fun authorizeTrafficTiles() {
@@ -62,8 +62,8 @@ private fun authorizeTrafficTiles() {
 }
 
 /**
- * pamięć kafelków MapLibre: domyślne 50 MB to mało na jeżdżenie po Polsce. adresy kafelków zawierają wersję mapy
- * (serwer daje cache na rok), więc raz pobrane okolice wczytują się od razu, także bez zasięgu.
+ * MapLibre tile cache: the default 50 MB is too little for driving around a country. tile urls contain the map version
+ * (the server allows a year of caching), so areas seen once load instantly, even without signal.
  */
 private var cacheReady = false
 private fun biggerTileCache(ctx: android.content.Context) {
@@ -73,8 +73,8 @@ private fun biggerTileCache(ctx: android.content.Context) {
 }
 
 /**
- * mapa z naszego serwera (MapLibre, kafelki wektorowe z /map/tiles z wersją mapy, styl ciemny albo jasny):
- * linia trasy, ślad, strzałka pozorowanej pozycji i znaki przy trasie. podczas jazdy kamera jedzie za strzałką.
+ * map from our server (MapLibre, versioned vector tiles from /map/tiles, dark or light style - or CARTO tiles
+ * when the server has no map): route line, trail, the mock position arrow and signs. while driving the camera follows the arrow.
  */
 @Composable
 fun RideMap(
@@ -82,15 +82,15 @@ fun RideMap(
     position: Pair<Double, Double>?,
     heading: Float,
     modifier: Modifier = Modifier,
-    /** przejechana część (inny kolor) */
+    /** driven part (different colour) */
     done: List<List<Double>> = emptyList(),
-    /** natężenie ruchu (TomTom przez serwer) */
+    /** traffic (TomTom via the server) */
     traffic: Boolean = false,
-    /** sygnalizacja, znaki, przejazdy przy trasie */
+    /** lights, signs, rail crossings along the route */
     poi: List<POI> = emptyList(),
-    /** kolor trasy i strzałki (akcent z ustawień) */
+    /** route and arrow colour (accent from settings) */
     accent: Int = AColor.rgb(255, 198, 26),
-    /** pozycja: arrow (z kursem) albo dot */
+    /** position: arrow (with heading) or dot */
     marker: String = "arrow",
 ) {
     val ctx = LocalContext.current
@@ -129,7 +129,7 @@ fun RideMap(
         }
     }
 
-    // styl (i jego zmiana ciemny ↔ jasny): warstwy trasy i pozycji trzeba dodać od nowa
+    // style (and switching dark ↔ light): the route and position layers have to be added again
     LaunchedEffect(map, style, accent, marker) {
         val m = map ?: return@LaunchedEffect
         ready = null
@@ -150,7 +150,7 @@ fun RideMap(
                 PropertyFactory.lineColor(AColor.rgb(99, 179, 255)), PropertyFactory.lineWidth(w),
                 PropertyFactory.lineDasharray(arrayOf(1f, 1.6f)), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ))
-            // znaki: od zoomu 10, przy dużym zagęszczeniu część się chowa
+            // signs: from zoom 10, some hide when crowded
             for (k in listOf("signal", "stop", "give_way", "crossing", "rail", "camera")) s.addImage(k, Signs.bitmap(k))
             s.addSource(GeoJsonSource("poi"))
             s.addLayer(SymbolLayer("poi", "poi").withProperties(
@@ -169,7 +169,7 @@ fun RideMap(
         }
     }
 
-    // linia trasy
+    // route line
     LaunchedEffect(ready, line) {
         val s = ready ?: return@LaunchedEffect
         val src = s.getSourceAs<GeoJsonSource>("route") ?: return@LaunchedEffect
@@ -182,7 +182,7 @@ fun RideMap(
         } else src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
     }
 
-    // ślad - przejechana część na niebiesko
+    // trail - the driven part
     LaunchedEffect(ready, done) {
         val s = ready ?: return@LaunchedEffect
         val src = s.getSourceAs<GeoJsonSource>("route-done") ?: return@LaunchedEffect
@@ -190,7 +190,7 @@ fun RideMap(
         else src.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
     }
 
-    // natężenie ruchu pod trasą, kafelki odświeżane co 2 minuty
+    // traffic under the route, tiles refreshed every 2 minutes
     LaunchedEffect(ready, traffic) {
         val s = ready ?: return@LaunchedEffect
         fun remove() {
@@ -209,7 +209,7 @@ fun RideMap(
         }
     }
 
-    // znaki przy trasie
+    // signs along the route
     LaunchedEffect(ready, poi) {
         val s = ready ?: return@LaunchedEffect
         val src = s.getSourceAs<GeoJsonSource>("poi") ?: return@LaunchedEffect
@@ -218,7 +218,7 @@ fun RideMap(
         }))
     }
 
-    // strzałka pozycji + kamera za nią
+    // position arrow + camera following it
     LaunchedEffect(ready, position, heading) {
         val s = ready ?: return@LaunchedEffect
         val src = s.getSourceAs<GeoJsonSource>("position") ?: return@LaunchedEffect

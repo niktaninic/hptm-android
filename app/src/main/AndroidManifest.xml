@@ -3,10 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- pozorowanie lokalizacji: apkę trzeba wybrać w Opcjach programisty → „Aplikacja do pozorowania lokalizacji” -->
+    <!-- mock location: the app has to be picked in Developer options → "Select mock location app" -->
     <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION"
         tools:ignore="MockLocation,ProtectedPermissions" />
-    <!-- usługa lokalizacji Google Play przyjmuje pozorowane pozycje (setMockMode) tylko od apki ze zgodą na lokalizację -->
+    <!-- the Google Play location service only accepts mock positions (setMockMode) from an app with location permission -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -30,7 +30,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- kod QR z panelu: hptm://pair?s=…&c=… (zwykły aparat otwiera apkę) -->
+            <!-- QR code from the panel: hptm://pair?s=…&c=… (the regular camera opens the app) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

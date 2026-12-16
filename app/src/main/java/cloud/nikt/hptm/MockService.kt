@@ -35,13 +35,13 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * jedna usługa na pierwszym planie do wszystkiego:
- *  - pozorowanie: co [TICK_MS] liczy pozycję z przebiegu i podaje ją jako lokalizację telefonu,
- *  - nasłuch: stałe połączenie z serwerem (realtime) - polecenia z panelu (jedź, pauza, tempo, stop),
- *  - raport: co kilka sekund wysyła serwerowi pozycję i stan (podgląd w panelu).
- * typ „specialUse”: sama nie czyta lokalizacji, a dzięki temu polecenie „jedź” z panelu działa też w tle.
+ * one foreground service for everything:
+ *  - mocking: every [TICK_MS] computes the position from the ride and feeds it as the phone's location,
+ *  - listening: a permanent connection to the server (realtime) - panel commands (drive, pause, rate, stop),
+ *  - reporting: every few seconds sends the server its position and state (live view in the panel).
+ * type "specialUse": it doesn't read location itself, and thanks to that "drive" from the panel works in the background too.
  *
- * stany wysyłane do panelu: waiting, driving, paused, arrived, stopped, error (nowe urządzenie: new).
+ * states sent to the panel: waiting, driving, paused, arrived, stopped, error (new device: new).
  */
 class MockService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -83,7 +83,7 @@ class MockService : Service() {
         return START_STICKY
     }
 
-    // --- jazda
+    // --- driving
 
     private fun start(ride: Ride, fromS: Double, rate: Double?) {
         loop?.cancel()
@@ -140,7 +140,7 @@ class MockService : Service() {
         refreshNotification(); reportNow()
     }
 
-    /** przewinięcie przebiegu (suwak na ekranie jazdy). */
+    /** seeking within the ride (the slider on the drive screen). */
     private fun seek(s: Double) {
         val pl = player ?: return
         pl.clock.seek(s.coerceIn(0.0, pl.ride.duration))
@@ -175,7 +175,7 @@ class MockService : Service() {
         stopSelf()
     }
 
-    // --- nasłuch poleceń z panelu
+    // --- listening for panel commands
 
     private fun startListener() {
         if (listener != null || !account.paired || !account.listen) return
@@ -186,7 +186,7 @@ class MockService : Service() {
             onConnection = { ok ->
                 Control.update { it.copy(connected = ok) }
                 if (ok) scope.launch {
-                    // polecenie wydane, kiedy nas nie było
+                    // a command issued while we were away
                     try { api.command(id)?.let { execute(it) } } catch (_: Exception) {}
                     reportNow()
                 }
@@ -203,7 +203,7 @@ class MockService : Service() {
 
     private suspend fun execute(c: Command) {
         if (!isNew(c)) return
-        // stare polecenie (np. sprzed godziny) - nie odpalamy jazdy z zaskoczenia
+        // an old command (e.g. an hour old) - don't start a drive out of nowhere
         if (c.action == "drive" && System.currentTimeMillis() - c.seq > 10 * 60_000) return
         when (c.action) {
             "drive" -> try {
@@ -220,7 +220,7 @@ class MockService : Service() {
         }
     }
 
-    // --- raport stanu do panelu
+    // --- state report to the panel
 
     private fun startReporter() {
         if (reporter != null || !account.paired) return
@@ -250,7 +250,7 @@ class MockService : Service() {
         scope.launch { try { api.reportState(ds) } catch (_: Exception) {} }
     }
 
-    // --- powiadomienie
+    // --- notification
 
     override fun onDestroy() {
         loop?.cancel()
@@ -263,7 +263,7 @@ class MockService : Service() {
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, t("Pozorowanie"), NotificationManager.IMPORTANCE_LOW))
-        nm.deleteNotificationChannel("pozorowanie") // kanał ze starej wersji
+        nm.deleteNotificationChannel("pozorowanie") // channel from an old version
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
@@ -321,7 +321,7 @@ class MockService : Service() {
         const val ACTION_SEEK = "seek"
         const val EXTRA_SECONDS = "seconds"
 
-        /** przebieg do odpalenia (za duży na Intent, a i tak jesteśmy w jednym procesie) */
+        /** ride to start (too big for an Intent, and we're in one process anyway) */
         @Volatile private var pending: PendingRide? = null
 
         fun lastRideFile(ctx: Context) = File(ctx.filesDir, "last-ride.json")
