@@ -48,10 +48,10 @@ fun SpeedChart(data: List<List<Double>>, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(14.dp).height(2.dp).background(a))
-            Text("  prędkość", fontSize = 12.sp, color = Hp.dim)
+            Text("  " + t("prędkość"), fontSize = 12.sp, color = Hp.dim)
             Spacer(Modifier.width(14.dp))
             Box(Modifier.width(14.dp).height(1.5.dp).background(Hp.dim))
-            Text("  limit", fontSize = 12.sp, color = Hp.dim)
+            Text("  " + t("limit"), fontSize = 12.sp, color = Hp.dim)
             Spacer(Modifier.weight(1f))
             pick?.let { i ->
                 val d = data[i]

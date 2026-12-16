@@ -73,6 +73,7 @@ val EN: Map<String, String> = mapOf(
     "duży ruch" to "heavy",
     "korki" to "jammed",
     "limit" to "limit",
+    "prędkość" to "speed",
     "{v} km/h max skali" to "{v} km/h scale max",
     "sygnalizacja" to "traffic light",
     "ustąp" to "give way",
