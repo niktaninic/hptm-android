@@ -1,42 +1,52 @@
-# hptm, apka
+# hptm, app
 
-**hptm** (high speed traveling mock) to fake gps na androida, który naprawdę *jedzie*. hamuje przed zakrętem,
-stoi na światłach, wyprzedza, utknie w korku. trasę i cały przejazd liczy serwer (repo `hptm`), telefon tylko
-odtwarza gotowe próbki i podaje je jako lokalizację (gps, sieć i fused, więc łapią to też apki z google play).
+**english** · [polski](README.pl.md)
 
-> ⚠️ do testowania własnych apek i zabawy. lokalizacja z hptm ma flagę „mock” i niczego nie ukrywamy.
+**hptm** (high speed traveling mock) is fake gps for android that actually *drives*. brakes before bends,
+waits at lights, overtakes, gets stuck in traffic. the route and the whole drive are computed by the server
+([niktaninic/hptm](https://github.com/niktaninic/hptm)), the phone just plays back the ready samples and feeds them
+as its location (gps, network and fused, so apps from google play pick it up too).
 
-## co umie
+ready apks: [releases](https://github.com/niktaninic/hptm-android/releases). the app speaks english and polish
+(follows the phone, or pick one in settings).
 
-- jazda po trasie liczonej przez serwer: profile, postoje, stacje, przerwy co 2 h, start o godzinie
-- sterowanie z panelu www (realtime) albo z telefonu, tempo ×1-×10, skok w dowolne miejsce trasy
-- mapa z korkami, sygnalizacją, znakami stop, przejściami, przejazdami i fotoradarami
-- **nagrywanie prawdziwej jazdy**: jedziesz naprawdę, potem odtwarzasz to na dowolnym telefonie
-- wykres prędkości z ograniczeniami, zielona fala, własne profile prędkości
-- kafelek w szybkich ustawieniach, start z powiadomienia, działa w tle
+<img src="docs/jazda-wynik-en.png" width="240" alt="route"> <img src="docs/jazda-w-trakcie-en.png" width="240" alt="driving"> <img src="docs/trasy-en.png" width="240" alt="routes and recording"> <img src="docs/ustawienia-en.png" width="240" alt="settings">
 
-## na telefonie
+> ⚠️ for testing your own apps and messing around. locations from hptm carry the "mock" flag and we don't hide anything.
 
-1. opcje programisty → „wybierz aplikację do pozorowania lokalizacji” → **hptm**
-2. zgoda na lokalizację i powiadomienia
-3. w panelu www: urządzenia → dodaj → zeskanuj qr zwykłym aparatem (albo wpisz kod w apce)
+## what it does
 
-## budowanie
+- drives a route computed by the server: profiles, stops, stations, breaks every 2 h, start at a set time
+- control from the web panel (realtime) or from the phone, rate ×1-×10, jump anywhere on the route
+- map with traffic, lights, stop signs, crossings, rail crossings and speed cameras
+- **recording a real drive**: drive for real, then play it back on any phone
+- speed chart with limits, green wave, custom speed profiles
+- quick settings tile, start from the notification, works in the background
+- a recording goes to disk first and uploads once there's signal (nothing gets lost without network)
+
+## on the phone
+
+1. developer options → "select mock location app" → **hptm**
+2. allow location and notifications
+3. in the web panel: devices → add → scan the qr with the regular camera (or type the code in the app)
+
+## building
 
 ```sh
-./gradlew :ride:test testDebugUnitTest :app:assembleDebug -PserverUrl=https://twoj-serwer
+./gradlew :ride:test testDebugUnitTest :app:assembleDebug -PserverUrl=https://your-server
 ```
 
-`serverUrl` może zostać pusty, bo kod qr z panelu i tak przynosi adres.
+`serverUrl` can stay empty, the qr code from the panel brings the address anyway.
 
-- `ride/`: czysty kotlin. format przebiegu, interpolacja, zegar (tempo, pauza, pętla). testy na jvm.
-- `app/`: `MockService` (pozorowanie), `RecordService` (nagrywanie), ekrany w compose, mapa maplibre.
-- `app/src/test/zrzuty/`: zrzuty ekranów z robolectric + roborazzi, bez emulatora
+- `ride/`: plain kotlin. the ride format, interpolation, the clock (rate, pause, loop). tests on the jvm.
+- `app/`: `MockService` (mocking), `RecordService` (recording), compose screens, maplibre map.
+- `app/src/main/java/cloud/nikt/hptm/i18n/`: texts are polish in the code, english lives in `En.kt` (a test makes sure nothing is missing)
+- `app/src/test/zrzuty/`: screenshots from robolectric + roborazzi, no emulator (`en/` in english)
   (`./gradlew testDebugUnitTest -Proborazzi.test.record=true`)
 
-czcionki: barlow, barlow condensed, jetbrains mono (ofl). mapa © openstreetmap.
+fonts: barlow, barlow condensed, jetbrains mono (ofl). map © openstreetmap.
 
-## licencja
+## license
 
-[GPL-3.0-or-later](LICENSE). bierz i przerabiaj, ale jak rozprowadzasz zmienioną apkę (apk, sklep, cokolwiek),
-to z kodem i na tej samej licencji. żadnych zamkniętych klonów.
+[GPL-3.0-or-later](LICENSE). take it and hack on it, but if you distribute a modified app (apk, store, whatever),
+it goes with the source and under the same license. no closed clones.
