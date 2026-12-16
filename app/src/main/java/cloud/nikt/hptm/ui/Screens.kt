@@ -71,6 +71,8 @@ import cloud.nikt.hptm.Control
 import cloud.nikt.hptm.MockProvider
 import cloud.nikt.hptm.MockService
 import cloud.nikt.hptm.RecordService
+import cloud.nikt.hptm.i18n.I18n
+import cloud.nikt.hptm.i18n.t
 import cloud.nikt.hptm.server.POI_LABELS
 import cloud.nikt.hptm.server.SpeedRange
 import cloud.nikt.hptm.server.trafficLabel
@@ -85,14 +87,14 @@ fun HptmApp() {
     val state by Control.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(Hp.bg).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Brand(when { !AppModel.paired -> "bez serwera"; state.connected -> "● panel"; else -> "○ panel" })
+            Brand(when { !AppModel.paired -> t("bez serwera"); state.connected -> "● panel"; else -> "○ panel" })
             Spacer(Modifier.weight(1f))
             if (AppModel.mapMode && AppModel.trafficAvailable) ToolIcon(HIcons.Traffic, AppModel.showTraffic) { AppModel.updateShowTraffic(!AppModel.showTraffic) }
             if (AppModel.mapMode && AppModel.poiAvailable) ToolIcon(HIcons.Signs, AppModel.signs != "none") { AppModel.updateSigns(if (AppModel.signs == "none") "all" else "none") }
             if (AppModel.mapMode) ToolIcon(if (AppModel.darkMap) HIcons.Sun else HIcons.Moon, false) { AppModel.updateDarkMap(!AppModel.darkMap) }
             ToolIcon(HIcons.Map, AppModel.mapMode) { AppModel.updateMapMode(!AppModel.mapMode) }
         }
-        Tabs(listOf("Jazda", "Trasy", "Ustawienia"), tab) { tab = it }
+        Tabs(listOf(t("Jazda"), t("Trasy"), t("Ustawienia")), tab) { tab = it }
         if (AppModel.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = MaterialTheme.colorScheme.primary, trackColor = Hp.line)
         else Spacer(Modifier.height(2.dp))
         AppModel.message?.let { Notice(it) { AppModel.message = null } }
@@ -114,15 +116,15 @@ private fun ToolIcon(icon: ImageVector, active: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** zakładki: wersaliki, aktywna podkreślona akcentem. */
+/** tabs: caps, the active one underlined with the accent. */
 @Composable
 private fun Tabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            titles.forEachIndexed { i, t ->
+            titles.forEachIndexed { i, title ->
                 val on = i == selected
                 Column(Modifier.weight(1f).clickable { onSelect(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Caps(t, Modifier.padding(vertical = 11.dp), color = if (on) Hp.ink else Hp.faint, size = 14.sp)
+                    Caps(title, Modifier.padding(vertical = 11.dp), color = if (on) Hp.ink else Hp.faint, size = 14.sp)
                     Box(Modifier.fillMaxWidth(0.6f).height(2.dp).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent))
                 }
             }
@@ -143,14 +145,14 @@ private fun Notice(text: String, error: Boolean = false, onClose: () -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------- jazda
+// ---------------------------------------------------------------- drive
 
 @Composable
 private fun DriveScreen() {
     val state by Control.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     LaunchedEffect(AppModel.paired, state.running) { if (AppModel.paired) AppModel.loadScheduled() }
-    // znaki przy trasie: policzony wynik albo przebieg, który teraz jedzie
+    // signs along the route: the computed result or the ride that's driving now
     val poiRide = AppModel.result?.id ?: state.ride?.id?.takeIf { state.running } ?: ""
     LaunchedEffect(poiRide, AppModel.poiAvailable) { if (AppModel.poiAvailable) AppModel.loadPoi(poiRide) }
     val poi = AppModel.poi[poiRide]
@@ -160,14 +162,14 @@ private fun DriveScreen() {
             Row(Modifier.fillMaxWidth().border(1.dp, a).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(HIcons.Clock, null, Modifier.size(18.dp), tint = a)
                 val at = runCatching { Instant.parse(sch.at) }.getOrNull()
-                Text("rusza ${at?.let { AppModel.whenText(it) } ?: sch.at}", Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 14.sp)
-                TextButton(onClick = { AppModel.cancelSchedule() }) { Text("ANULUJ", style = MaterialTheme.typography.labelLarge) }
+                Text(t("rusza {when}", "when" to (at?.let { AppModel.whenText(it) } ?: sch.at)), Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 14.sp)
+                TextButton(onClick = { AppModel.cancelSchedule() }) { Text(t("ANULUJ"), style = MaterialTheme.typography.labelLarge) }
             }
         }
         if (state.running) RidePanel()
         if (AppModel.mapMode) {
             val p = state.position
-            // linia: z policzonej trasy, a przy jeździe zleconej z panelu - z pobranego przebiegu (co ~20. próbka)
+            // line: from the computed route, or for a ride sent from the panel - from the downloaded ride (every ~20th sample)
             val ride = state.ride
             val line = remember(AppModel.result, ride) {
                 AppModel.result?.line ?: ride?.takeIf { state.running && it.size > 1 }?.let { pp ->
@@ -176,7 +178,7 @@ private fun DriveScreen() {
                     (0 until n step step).map { listOf(pp.samples.lat[it], pp.samples.lon[it]) } + listOf(listOf(pp.samples.lat[n - 1], pp.samples.lon[n - 1]))
                 } ?: emptyList()
             }
-            // ślad: przejechana część (próbki do teraz, co ~20 s przebiegu)
+            // trail: the driven part (samples up to now, every ~20 s of the ride)
             val doneKey = ((p?.t ?: 0.0) / 20).toInt()
             val done = remember(ride, doneKey, state.running) {
                 val r = ride ?: return@remember emptyList()
@@ -200,34 +202,34 @@ private fun DriveScreen() {
             }
         }
         if (!AppModel.paired) {
-            Text("sparuj telefon z serwerem (Ustawienia), żeby liczyć trasy.", color = Hp.dim)
+            Text(t("sparuj telefon z serwerem (Ustawienia), żeby liczyć trasy."), color = Hp.dim)
             return@Column
         }
 
-        SectionTitle("01", "Trasa") {
+        SectionTitle("01", t("Trasa")) {
             ToolIcon(HIcons.Swap, false) {
                 val a = AppModel.points.first(); val b = AppModel.points.last()
-                val t = a.text; val m = a.place
-                a.text = b.text; a.place = b.place; b.text = t; b.place = m
+                val txt = a.text; val m = a.place
+                a.text = b.text; a.place = b.place; b.text = txt; b.place = m
                 AppModel.result = null
             }
         }
         RoadBook()
-        HButton("punkt po drodze", { AppModel.points.add(AppModel.points.size - 1, PointField()); AppModel.result = null }, icon = HIcons.Plus)
+        HButton(t("punkt po drodze"), { AppModel.points.add(AppModel.points.size - 1, PointField()); AppModel.result = null }, icon = HIcons.Plus)
 
-        SectionTitle(null, "styl jazdy")
+        SectionTitle(null, t("styl jazdy"))
         LaunchedEffect(AppModel.paired) { if (AppModel.paired) AppModel.loadPresets() }
         Segmented(PROFILE_LABELS.toList(), AppModel.profile.takeIf { AppModel.preset == null }, { AppModel.profile = it; AppModel.classes = emptyMap(); AppModel.preset = null; AppModel.result = null }, Modifier.fillMaxWidth())
         if (AppModel.presets.isNotEmpty()) PresetRow()
         SpeedSliders()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Toggle(AppModel.roundTrip, "tam i z powrotem", Modifier.weight(1f)) { AppModel.roundTrip = it; if (it) AppModel.loop = false; AppModel.result = null }
-            Toggle(AppModel.loop, "w kółko", Modifier.weight(1f)) { AppModel.loop = it; if (it) AppModel.roundTrip = false; AppModel.result = null }
+            Toggle(AppModel.roundTrip, t("tam i z powrotem"), Modifier.weight(1f)) { AppModel.roundTrip = it; if (it) AppModel.loop = false; AppModel.result = null }
+            Toggle(AppModel.loop, t("w kółko"), Modifier.weight(1f)) { AppModel.loop = it; if (it) AppModel.roundTrip = false; AppModel.result = null }
         }
-        Toggle(AppModel.greenWave, "zielona fala (po zielonym kolejne też zielone)") { AppModel.greenWave = it; AppModel.result = null }
+        Toggle(AppModel.greenWave, t("zielona fala (po zielonym kolejne też zielone)")) { AppModel.greenWave = it; AppModel.result = null }
         StartTimeRow()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HButton(if (AppModel.busy) "liczę..." else "policz trasę", { AppModel.compute() }, Modifier.weight(1f), primary = true, enabled = !AppModel.busy, trailing = HIcons.Arrow)
+            HButton(if (AppModel.busy) t("liczę...") else t("policz trasę"), { AppModel.compute() }, Modifier.weight(1f), primary = true, enabled = !AppModel.busy, trailing = HIcons.Arrow)
             var name by remember { mutableStateOf<String?>(null) }
             HButton(null, { name = AppModel.points.joinToString(" → ") { it.text } }, Modifier.height(50.dp), icon = HIcons.Save, enabled = !AppModel.busy)
             name?.let { n -> SaveDialog(n, onSave = { AppModel.save(it); name = null }, onCancel = { name = null }) }
@@ -236,16 +238,16 @@ private fun DriveScreen() {
             val s = w.summary
             Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.primary))
             Text(w.name, style = MaterialTheme.typography.titleMedium, fontSize = 21.sp)
-            Sheet(listOf(km(s.lengthM) to "dystans", formatDuration(s.durationS) to "czas", "${s.avgKmh.roundToInt()}" to "średnio", "${s.vmaxKmh.roundToInt()}" to "max"))
+            Sheet(listOf(km(s.lengthM) to t("dystans"), formatDuration(s.durationS) to t("czas"), "${s.avgKmh.roundToInt()}" to t("średnio"), "${s.vmaxKmh.roundToInt()}" to t("max")))
             Facts(
-                "ruch" to trafficLabel(s.traffic) + if (w.live) " · na żywo" else "",
-                "wyprzedzeń" to "${s.overtakes}", "postojów" to "${s.stops}", "źródło" to s.source,
+                t("ruch") to trafficLabel(s.traffic) + if (w.live) " · " + t("na żywo") else "",
+                t("wyprzedzeń") to "${s.overtakes}", t("postojów") to "${s.stops}", t("źródło") to s.source,
             )
             if (w.speed.size > 1) SpeedChart(w.speed)
             poi?.counts?.takeIf { it.isNotEmpty() }?.let { SignCounts(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HButton("stacje", { AppModel.loadStations() }, icon = HIcons.Fuel, enabled = !AppModel.busy)
-                HButton("przerwy co 2 h", { AppModel.addBreaks() }, icon = HIcons.Coffee, enabled = !AppModel.busy)
+                HButton(t("stacje"), { AppModel.loadStations() }, icon = HIcons.Fuel, enabled = !AppModel.busy)
+                HButton(t("przerwy co 2 h"), { AppModel.addBreaks() }, icon = HIcons.Coffee, enabled = !AppModel.busy)
             }
             AppModel.stations?.takeIf { it.isNotEmpty() }?.let { list ->
                 Column(Modifier.fillMaxWidth()) {
@@ -253,7 +255,7 @@ private fun DriveScreen() {
                     list.forEach { st ->
                         Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("km ${st.km}", Modifier.width(64.dp), fontFamily = Mono, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(st.name + if (st.off > 120) " · ${st.off.roundToInt()} m od trasy" else "", Modifier.weight(1f), fontSize = 14.sp)
+                            Text(st.name + if (st.off > 120) " · " + t("{m} m od trasy", "m" to st.off.roundToInt()) else "", Modifier.weight(1f), fontSize = 14.sp)
                             HButton("+10 min", { AppModel.addStation(st) }, enabled = !AppModel.busy)
                         }
                         Rule()
@@ -263,27 +265,27 @@ private fun DriveScreen() {
             val later = AppModel.departureLater()
             HButton(
                 when {
-                    later != null -> "zaplanuj · ${AppModel.whenText(later)}"
-                    state.running -> "jedź tą (zamiast obecnej)"
-                    else -> "Jedź"
+                    later != null -> t("zaplanuj") + " · ${AppModel.whenText(later)}"
+                    state.running -> t("jedź tą (zamiast obecnej)")
+                    else -> t("Jedź")
                 },
                 { AppModel.drive(ctx) }, Modifier.fillMaxWidth(), primary = true, trailing = HIcons.Arrow,
                 enabled = !AppModel.busy && (later != null || MockProvider.isSelectedMockApp(ctx)),
             )
-            if (!MockProvider.isSelectedMockApp(ctx)) Text("najpierw wybierz HPTM do pozorowania lokalizacji (Ustawienia)", color = Hp.bad, fontSize = 13.sp)
+            if (!MockProvider.isSelectedMockApp(ctx)) Text(t("najpierw wybierz HPTM do pozorowania lokalizacji (Ustawienia)"), color = Hp.bad, fontSize = 13.sp)
         }
         if (AppModel.result == null && state.running) poi?.counts?.takeIf { it.isNotEmpty() }?.let { SignCounts(it) }
     }
 }
 
-/** punkty trasy jak w karcie drogowej: znacznik A / 1 / B i pole, połączone kreską. */
+/** route points like a roadbook: an A / 1 / B mark and a field, joined with a line. */
 @Composable
 private fun RoadBook() {
     val a = MaterialTheme.colorScheme.primary
     Column {
         AppModel.points.forEachIndexed { i, p ->
             val end = i == 0 || i == AppModel.points.lastIndex
-            val label = when (i) { 0 -> "Skąd"; AppModel.points.lastIndex -> "Dokąd"; else -> "Przez" }
+            val label = t(when (i) { 0 -> "Skąd"; AppModel.points.lastIndex -> "Dokąd"; else -> "Przez" })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val set = p.place != null
                 Box(
@@ -325,7 +327,7 @@ private fun RoadBook() {
                 val min = (pl.stopS / 60).roundToInt()
                 Row(Modifier.padding(start = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(when (pl.kind) { "fuel" -> HIcons.Fuel; "break" -> HIcons.Coffee; else -> HIcons.Pause }, null, Modifier.size(16.dp), tint = a)
-                    Text("  postój", fontSize = 13.sp, color = Hp.dim)
+                    Text("  " + t("postój"), fontSize = 13.sp, color = Hp.dim)
                     Text("  $min min", Modifier.weight(1f), fontFamily = Mono, fontSize = 13.sp)
                     TextButton(enabled = min > 0, onClick = { AppModel.setStop(p, (min - 5).coerceAtLeast(0)) }) { Text("−5", fontFamily = Mono) }
                     TextButton(onClick = { AppModel.setStop(p, min + 5) }) { Text("+5", fontFamily = Mono) }
@@ -337,7 +339,7 @@ private fun RoadBook() {
                     if (m.description.isNotEmpty()) Text(m.description, fontSize = 12.sp, color = Hp.dim, maxLines = 2)
                 }
             }
-            // kreska do następnego punktu
+            // line to the next point
             if (i < AppModel.points.lastIndex) Box(Modifier.padding(start = 12.dp).width(2.dp).height(8.dp).background(Hp.line2))
         }
     }
@@ -389,7 +391,7 @@ private fun SpeedSliders() {
     val profs = AppModel.profiles ?: return
     val base = profs.profiles[AppModel.profile]?.classes ?: return
     TextButton(onClick = { open = !open }) {
-        Text((if (open) "▾ " else "▸ ") + "PRĘDKOŚCI NA DROGACH" + if (AppModel.classes.isNotEmpty()) " (ZMIENIONE)" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text((if (open) "▾ " else "▸ ") + t("PRĘDKOŚCI NA DROGACH") + if (AppModel.classes.isNotEmpty()) " (" + t("ZMIENIONE") + ")" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
     }
     if (!open) return
     for (k in profs.classes) {
@@ -409,9 +411,9 @@ private fun SpeedSliders() {
     }
     if (AppModel.classes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         var name by remember { mutableStateOf<String?>(null) }
-        HButton("zapisz jako profil", { name = "mój ${PROFILE_LABELS[AppModel.profile] ?: AppModel.profile}" }, icon = HIcons.Save)
-        HButton("przywróć", { AppModel.classes = emptyMap(); AppModel.preset = null; AppModel.result = null })
-        name?.let { n -> SaveDialog(n, title = "zapisz profil", onSave = { AppModel.savePreset(it); name = null }, onCancel = { name = null }) }
+        HButton(t("zapisz jako profil"), { name = t("mój {profile}", "profile" to (PROFILE_LABELS[AppModel.profile] ?: AppModel.profile)) }, icon = HIcons.Save)
+        HButton(t("przywróć"), { AppModel.classes = emptyMap(); AppModel.preset = null; AppModel.result = null })
+        name?.let { n -> SaveDialog(n, title = t("zapisz profil"), onSave = { AppModel.savePreset(it); name = null }, onCancel = { name = null }) }
     }
 }
 
@@ -436,7 +438,7 @@ private fun RidePanel() {
             }
         }
         if (p != null && ride != null) {
-            // przesuwasz i puszczasz → przebieg skacze w to miejsce
+            // drag and release → the ride jumps there
             var seek by remember { mutableStateOf<Float?>(null) }
             Slider(
                 value = seek ?: p.progress.toFloat(),
@@ -448,18 +450,18 @@ private fun RidePanel() {
             Row {
                 val sk = seek
                 if (sk != null) {
-                    Stat("${(sk * 100).roundToInt()}%", "skok do", Modifier.weight(1f))
-                    Stat(formatDuration(sk * ride.duration), "od startu", Modifier.weight(2f))
+                    Stat("${(sk * 100).roundToInt()}%", t("skok do"), Modifier.weight(1f))
+                    Stat(formatDuration(sk * ride.duration), t("od startu"), Modifier.weight(2f))
                 } else {
-                    Stat("${(p.progress * 100).roundToInt()}%", "trasy", Modifier.weight(1f))
-                    Stat(formatDuration(remaining), "zostało", Modifier.weight(1f))
+                    Stat("${(p.progress * 100).roundToInt()}%", t("trasy"), Modifier.weight(1f))
+                    Stat(formatDuration(remaining), t("zostało"), Modifier.weight(1f))
                     Stat(
-                        if (state.finished) "na miejscu" else if (state.paused) "pauza" else LocalDateTime.now().plusSeconds(remaining.toLong()).let { String.format(Locale.ROOT, "%02d:%02d", it.hour, it.minute) },
-                        "dojazd", Modifier.weight(1f),
+                        if (state.finished) t("na miejscu") else if (state.paused) t("pauza") else LocalDateTime.now().plusSeconds(remaining.toLong()).let { String.format(Locale.ROOT, "%02d:%02d", it.hour, it.minute) },
+                        t("dojazd"), Modifier.weight(1f),
                     )
                 }
             }
-            if (!AppModel.mapMode) Text(String.format(Locale.ROOT, "%.5f, %.5f · kurs %d°", p.lat, p.lon, p.heading.roundToInt()), fontSize = 12.sp, fontFamily = Mono, color = Hp.dim)
+            if (!AppModel.mapMode) Text(String.format(Locale.ROOT, "%.5f, %.5f · %s %d°", p.lat, p.lon, t("kurs"), p.heading.roundToInt()), fontSize = 12.sp, fontFamily = Mono, color = Hp.dim)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             HButton(null, { MockService.send(ctx, MockService.ACTION_TOGGLE_PAUSE) }, icon = if (state.paused) HIcons.Play else HIcons.Pause, active = state.paused)
@@ -469,7 +471,7 @@ private fun RidePanel() {
     }
 }
 
-/** ograniczenie prędkości jak znak B-33: biała tarcza, czerwony obwód. */
+/** speed limit like the real sign: white disc, red ring. */
 @Composable
 private fun LimitSign(kmh: Int) {
     Box(
@@ -478,23 +480,23 @@ private fun LimitSign(kmh: Int) {
     ) { Text("$kmh", color = Color.Black, fontFamily = Cond, fontWeight = FontWeight.SemiBold, fontSize = 15.sp) }
 }
 
-/** start: teraz albo o godzinie (wybrana godzina, która już minęła = jutro). */
+/** start: now or at a time (a time that already passed = tomorrow). */
 @Composable
 private fun StartTimeRow() {
     val ctx = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Caps("Start", Modifier.width(48.dp), color = Hp.dim, size = 13.sp)
-        HButton("teraz", { AppModel.startAt = null; AppModel.result = null }, active = AppModel.startAt == null)
+        Caps(t("Start"), Modifier.width(48.dp), color = Hp.dim, size = 13.sp)
+        HButton(t("teraz"), { AppModel.startAt = null; AppModel.result = null }, active = AppModel.startAt == null)
         val at = AppModel.startAt
         HButton(
-            at?.let { AppModel.whenText(it.atZone(java.time.ZoneId.systemDefault()).toInstant()) } ?: "o godzinie...",
+            at?.let { AppModel.whenText(it.atZone(java.time.ZoneId.systemDefault()).toInstant()) } ?: t("o godzinie..."),
             {
                 val now = LocalDateTime.now()
                 val init = at ?: now.plusMinutes(30)
                 android.app.TimePickerDialog(ctx, { _, h, m ->
-                    var t = now.withHour(h).withMinute(m).withSecond(0).withNano(0)
-                    if (t.isBefore(now)) t = t.plusDays(1)
-                    AppModel.startAt = t
+                    var at2 = now.withHour(h).withMinute(m).withSecond(0).withNano(0)
+                    if (at2.isBefore(now)) at2 = at2.plusDays(1)
+                    AppModel.startAt = at2
                     AppModel.result = null
                 }, init.hour, init.minute, true).show()
             },
@@ -504,30 +506,30 @@ private fun StartTimeRow() {
 }
 
 @Composable
-private fun SaveDialog(initial: String, title: String = "zapisz trasę", allowBlank: Boolean = false, onSave: (String) -> Unit, onCancel: () -> Unit) {
+private fun SaveDialog(initial: String, title: String = t("zapisz trasę"), allowBlank: Boolean = false, onSave: (String) -> Unit, onCancel: () -> Unit) {
     var n by remember { mutableStateOf(initial) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onCancel,
         containerColor = Hp.panel,
         shape = RoundedCornerShape(3.dp),
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        text = { TextField(value = n, onValueChange = { n = it }, singleLine = true, label = { Text("Nazwa") }) },
-        confirmButton = { TextButton(enabled = allowBlank || n.isNotBlank(), onClick = { onSave(n.trim()) }) { Text("ZAPISZ", style = MaterialTheme.typography.labelLarge) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("ANULUJ", style = MaterialTheme.typography.labelLarge, color = Hp.dim) } },
+        text = { TextField(value = n, onValueChange = { n = it }, singleLine = true, label = { Text(t("Nazwa")) }) },
+        confirmButton = { TextButton(enabled = allowBlank || n.isNotBlank(), onClick = { onSave(n.trim()) }) { Text(t("ZAPISZ"), style = MaterialTheme.typography.labelLarge) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(t("ANULUJ"), style = MaterialTheme.typography.labelLarge, color = Hp.dim) } },
     )
 }
 
-// ---------------------------------------------------------------- trasy
+// ---------------------------------------------------------------- routes
 
 @Composable
 private fun RoutesScreen(toDrive: () -> Unit) {
     LaunchedEffect(AppModel.paired) { if (AppModel.paired) AppModel.loadSaved() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (!AppModel.paired) { Text("zapisane trasy są na serwerze - najpierw sparuj telefon.", color = Hp.dim); return@Column }
+        if (!AppModel.paired) { Text(t("zapisane trasy są na serwerze - najpierw sparuj telefon."), color = Hp.dim); return@Column }
         RecordCard()
         LaunchedEffect(AppModel.paired) { if (AppModel.paired) AppModel.loadRecorded() }
         if (AppModel.recorded.isNotEmpty()) {
-            SectionTitle("02", "Nagrane")
+            SectionTitle("02", t("Nagrane"))
             val ctx = LocalContext.current
             AppModel.recorded.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -540,22 +542,22 @@ private fun RoutesScreen(toDrive: () -> Unit) {
                 Rule()
             }
         }
-        SectionTitle(if (AppModel.recorded.isNotEmpty()) "03" else "02", "zapisane (wspólne z panelem)") {
-            TextButton(onClick = { AppModel.loadSaved() }) { Text("ODŚWIEŻ", style = MaterialTheme.typography.labelMedium) }
+        SectionTitle(if (AppModel.recorded.isNotEmpty()) "03" else "02", t("zapisane (wspólne z panelem)")) {
+            TextButton(onClick = { AppModel.loadSaved() }) { Text(t("ODŚWIEŻ"), style = MaterialTheme.typography.labelMedium) }
         }
-        if (AppModel.saved.isEmpty()) Text("brak - zapisz trasę na zakładce Jazda.", color = Hp.dim)
-        AppModel.saved.forEach { t ->
-            var confirmDelete by remember(t.id) { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth().clickable { AppModel.load(t); toDrive() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (AppModel.saved.isEmpty()) Text(t("brak - zapisz trasę na zakładce Jazda."), color = Hp.dim)
+        AppModel.saved.forEach { r ->
+            var confirmDelete by remember(r.id) { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clickable { AppModel.load(r); toDrive() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(t.name, style = MaterialTheme.typography.titleMedium)
-                    val u = t.settings
+                    Text(r.name, style = MaterialTheme.typography.titleMedium)
+                    val u = r.settings
                     Text(
-                        "${t.points.size} pkt · ${PROFILE_LABELS[u.profile] ?: u.profile}" + (if (u.roundTrip) " · z powrotem" else "") + (if (u.loop) " · w kółko" else ""),
+                        "${r.points.size} " + t("pkt") + " · ${PROFILE_LABELS[u.profile] ?: u.profile}" + (if (u.roundTrip) " · " + t("z powrotem") else "") + (if (u.loop) " · " + t("w kółko") else ""),
                         fontSize = 12.sp, fontFamily = Mono, color = Hp.dim,
                     )
                 }
-                if (confirmDelete) TextButton(onClick = { AppModel.delete(t) }) { Text("NA PEWNO?", style = MaterialTheme.typography.labelMedium, color = Hp.bad) }
+                if (confirmDelete) TextButton(onClick = { AppModel.delete(r) }) { Text(t("NA PEWNO?"), style = MaterialTheme.typography.labelMedium, color = Hp.bad) }
                 else ToolIcon(HIcons.Trash, false) { confirmDelete = true }
             }
             Rule()
@@ -563,7 +565,7 @@ private fun RoutesScreen(toDrive: () -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------- ustawienia
+// ---------------------------------------------------------------- settings
 
 @Composable
 private fun SettingsScreen() {
@@ -583,24 +585,28 @@ private fun SettingsScreen() {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("01", "Telefon")
-        CheckRow("HPTM wybrany do pozorowania lokalizacji", isMockApp)
+        SectionTitle("01", t("Telefon"))
+        CheckRow(t("HPTM wybrany do pozorowania lokalizacji"), isMockApp)
         if (!isMockApp) {
-            Text("opcje programisty → „Wybierz aplikację do pozorowania lokalizacji” → HPTM", fontSize = 13.sp, color = Hp.dim)
-            HButton("otwórz opcje programisty", {
+            Text(t("opcje programisty → „Wybierz aplikację do pozorowania lokalizacji” → HPTM"), fontSize = 13.sp, color = Hp.dim)
+            HButton(t("otwórz opcje programisty"), {
                 ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             })
         }
-        CheckRow("zgoda na lokalizację (Mapy Google, Bump i inne apki z Google Play)", hasLocation)
-        if (!hasLocation) HButton("Pozwól", {
+        CheckRow(t("zgoda na lokalizację (Mapy Google, Bump i inne apki z Google Play)"), hasLocation)
+        if (!hasLocation) HButton(t("Pozwól"), {
             locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }, primary = true)
-        CheckRow("powiadomienia (pasek jazdy)", hasNotifications)
-        if (!hasNotifications && Build.VERSION.SDK_INT >= 33) HButton("Pozwól", { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }, primary = true)
+        CheckRow(t("powiadomienia (pasek jazdy)"), hasNotifications)
+        if (!hasNotifications && Build.VERSION.SDK_INT >= 33) HButton(t("Pozwól"), { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }, primary = true)
 
-        SectionTitle("02", "Wygląd")
+        SectionTitle("02", t("Wygląd"))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Akcent", Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
+            Caps(t("Język"), Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
+            Segmented(listOf("auto" to t("jak telefon"), "pl" to "polski", "en" to "english"), I18n.choice, { I18n.set(it) }, Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Caps(t("Akcent"), Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for ((name, c) in ACCENTS) Box(
                     Modifier.size(30.dp).background(c.first, CircleShape)
@@ -610,45 +616,45 @@ private fun SettingsScreen() {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Mapa", Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
-            Segmented(listOf(true to "ciemna", false to "jasna"), AppModel.darkMap, { AppModel.updateDarkMap(it) }, Modifier.weight(1f))
+            Caps(t("Mapa"), Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
+            Segmented(listOf(true to t("ciemna"), false to t("jasna")), AppModel.darkMap, { AppModel.updateDarkMap(it) }, Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Widok", Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
-            Segmented(listOf(true to "z mapą", false to "prosty"), AppModel.mapMode, { AppModel.updateMapMode(it) }, Modifier.weight(1f))
+            Caps(t("Widok"), Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
+            Segmented(listOf(true to t("z mapą"), false to t("prosty")), AppModel.mapMode, { AppModel.updateMapMode(it) }, Modifier.weight(1f))
         }
-        if (AppModel.trafficAvailable) Toggle(AppModel.showTraffic, "natężenie ruchu na mapie") { AppModel.updateShowTraffic(it) }
+        if (AppModel.trafficAvailable) Toggle(AppModel.showTraffic, t("natężenie ruchu na mapie")) { AppModel.updateShowTraffic(it) }
         if (AppModel.poiAvailable) Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Znaki", Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
-            Segmented(listOf("all" to "wszystkie", "key" to "ważne", "none" to "żadne"), AppModel.signs, { AppModel.updateSigns(it) }, Modifier.weight(1f))
+            Caps(t("Znaki"), Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
+            Segmented(listOf("all" to t("wszystkie"), "key" to t("ważne"), "none" to t("żadne")), AppModel.signs, { AppModel.updateSigns(it) }, Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("Pozycja", Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
-            Segmented(listOf("arrow" to "strzałka", "dot" to "kropka"), AppModel.marker, { AppModel.updateMarker(it) }, Modifier.weight(1f))
+            Caps(t("Pozycja"), Modifier.width(90.dp), color = Hp.dim, size = 13.sp)
+            Segmented(listOf("arrow" to t("strzałka"), "dot" to t("kropka")), AppModel.marker, { AppModel.updateMarker(it) }, Modifier.weight(1f))
         }
 
-        SectionTitle("03", "Serwer")
+        SectionTitle("03", t("Serwer"))
         if (AppModel.paired) {
-            Text("sparowano jako „${AppModel.account.name ?: ""}”", fontSize = 14.sp)
+            Text(t("sparowano jako „{name}”", "name" to (AppModel.account.name ?: "")), fontSize = 14.sp)
             Text(AppModel.account.server, fontFamily = Mono, fontSize = 12.sp, color = Hp.dim)
-            CheckRow("połączenie z panelem", state.connected)
+            CheckRow(t("połączenie z panelem"), state.connected)
             var listen by remember { mutableStateOf(AppModel.account.listen) }
-            Toggle(listen, "czekaj na polecenia z panelu (też w tle)") {
+            Toggle(listen, t("czekaj na polecenia z panelu (też w tle)")) {
                 listen = it
                 AppModel.account.listen = it
                 if (it) MockService.listen(ctx) else if (!state.running) MockService.send(ctx, MockService.ACTION_SHUTDOWN)
             }
             var confirm by remember { mutableStateOf(false) }
-            HButton(if (confirm) "na pewno rozłączyć?" else "rozłącz z serwerem", { if (confirm) AppModel.logout() else confirm = true }, active = confirm)
+            HButton(if (confirm) t("na pewno rozłączyć?") else t("rozłącz z serwerem"), { if (confirm) AppModel.logout() else confirm = true }, active = confirm)
         } else {
-            Text("W panelu: urządzenia → Dodaj → zeskanuj kod QR zwykłym aparatem. albo wpisz kod niżej.", fontSize = 13.sp, color = Hp.dim)
+            Text(t("W panelu: urządzenia → Dodaj → zeskanuj kod QR zwykłym aparatem. albo wpisz kod niżej."), fontSize = 13.sp, color = Hp.dim)
             var server by rememberSaveable { mutableStateOf(AppModel.account.server) }
             var code by rememberSaveable { mutableStateOf("") }
             var name by rememberSaveable { mutableStateOf(Build.MODEL) }
-            TextField(server, { server = it }, label = { Text("Serwer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            TextField(code, { code = it.uppercase() }, label = { Text("kod z panelu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            TextField(name, { name = it }, label = { Text("nazwa telefonu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            HButton("Sparuj", { AppModel.pair(server, code, name, "${Build.MANUFACTURER} ${Build.MODEL}") }, Modifier.fillMaxWidth(), primary = true, enabled = code.length >= 6 && !AppModel.busy, trailing = HIcons.Arrow)
+            TextField(server, { server = it }, label = { Text(t("Serwer")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            TextField(code, { code = it.uppercase() }, label = { Text(t("kod z panelu")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            TextField(name, { name = it }, label = { Text(t("nazwa telefonu")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            HButton(t("Sparuj"), { AppModel.pair(server, code, name, "${Build.MANUFACTURER} ${Build.MODEL}") }, Modifier.fillMaxWidth(), primary = true, enabled = code.length >= 6 && !AppModel.busy, trailing = HIcons.Arrow)
         }
     }
 }
@@ -668,7 +674,7 @@ private fun PresetRow() {
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (del == p.id) "wywalić?" else p.name, fontSize = 14.sp, color = if (del == p.id) Hp.bad else if (on) MaterialTheme.colorScheme.primary else Hp.ink)
+                Text(if (del == p.id) t("wywalić?") else p.name, fontSize = 14.sp, color = if (del == p.id) Hp.bad else if (on) MaterialTheme.colorScheme.primary else Hp.ink)
                 Spacer(Modifier.width(6.dp))
                 Icon(HIcons.X, null, Modifier.size(14.dp).clickable { del = if (del == p.id) null else p.id }, tint = Hp.dim)
             }
@@ -676,7 +682,7 @@ private fun PresetRow() {
     }
 }
 
-/** nagrywanie prawdziwej jazdy - gps leci do serwera jako przebieg do odtworzenia */
+/** recording a real drive - gps goes to the server as a ride you can play back */
 @Composable
 private fun RecordCard() {
     val ctx = LocalContext.current
@@ -684,44 +690,44 @@ private fun RecordCard() {
     val running by Control.state.collectAsStateWithLifecycle()
     val a = MaterialTheme.colorScheme.primary
     val hasLocation = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    SectionTitle("01", "nagraj jazdę")
+    SectionTitle("01", t("nagraj jazdę"))
     if (AppModel.pendingRecordings > 0 || AppModel.rejectedRecordings > 0) {
         Row(Modifier.fillMaxWidth().border(1.dp, Hp.hold).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 buildString {
-                    if (AppModel.pendingRecordings > 0) append("${AppModel.pendingRecordings} nagr. czeka na wysłanie (leżą na telefonie, nic nie zginie)")
-                    if (AppModel.rejectedRecordings > 0) append((if (isNotEmpty()) " · " else "") + "${AppModel.rejectedRecordings} odrzucone przez serwer")
+                    if (AppModel.pendingRecordings > 0) append(t("{n} nagr. czeka na wysłanie (leżą na telefonie, nic nie zginie)", "n" to AppModel.pendingRecordings))
+                    if (AppModel.rejectedRecordings > 0) append((if (isNotEmpty()) " · " else "") + t("{n} odrzucone przez serwer", "n" to AppModel.rejectedRecordings))
                 },
                 Modifier.weight(1f).padding(vertical = 8.dp), fontSize = 13.sp,
             )
-            if (AppModel.pendingRecordings > 0) TextButton(onClick = { AppModel.flushRecordings() }) { Text("WYŚLIJ", style = MaterialTheme.typography.labelLarge) }
+            if (AppModel.pendingRecordings > 0) TextButton(onClick = { AppModel.flushRecordings() }) { Text(t("WYŚLIJ"), style = MaterialTheme.typography.labelLarge) }
         }
     }
     if (!rec.recording) {
-        Text("jedziesz naprawdę, apka zapisuje gps co sekundę, potem odtworzysz to na dowolnym telefonie. pozorowanie musi być wtedy wyłączone.", fontSize = 13.sp, color = Hp.dim)
+        Text(t("jedziesz naprawdę, apka zapisuje gps co sekundę, potem odtworzysz to na dowolnym telefonie. pozorowanie musi być wtedy wyłączone."), fontSize = 13.sp, color = Hp.dim)
         HButton(
-            "zacznij nagrywać", { RecordService.start(ctx) }, Modifier.fillMaxWidth(), primary = true,
+            t("zacznij nagrywać"), { RecordService.start(ctx) }, Modifier.fillMaxWidth(), primary = true,
             enabled = hasLocation && !running.running && AppModel.paired, trailing = HIcons.Arrow,
         )
-        if (!hasLocation) Text("najpierw daj zgodę na lokalizację (Ustawienia)", fontSize = 12.sp, color = Hp.bad)
-        if (running.running) Text("najpierw zatrzymaj pozorowaną jazdę", fontSize = 12.sp, color = Hp.bad)
+        if (!hasLocation) Text(t("najpierw daj zgodę na lokalizację (Ustawienia)"), fontSize = 12.sp, color = Hp.bad)
+        if (running.running) Text(t("najpierw zatrzymaj pozorowaną jazdę"), fontSize = 12.sp, color = Hp.bad)
     } else {
         Column(Modifier.fillMaxWidth().border(1.dp, a).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(Hp.bad, CircleShape))
-                Caps("  nagrywam", color = Hp.bad, size = 13.sp)
+                Caps("  " + t("nagrywam"), color = Hp.bad, size = 13.sp)
             }
             Row {
-                Stat(String.format(Locale.ROOT, "%.1f km", rec.meters / 1000), "przejechane", Modifier.weight(1f))
+                Stat(String.format(Locale.ROOT, "%.1f km", rec.meters / 1000), t("przejechane"), Modifier.weight(1f))
                 Stat("${rec.kmh.roundToInt()}", "km/h", Modifier.weight(1f))
-                Stat(formatDuration((System.currentTimeMillis() - rec.startedAt) / 1000.0), "czas", Modifier.weight(1f))
+                Stat(formatDuration((System.currentTimeMillis() - rec.startedAt) / 1000.0), t("czas"), Modifier.weight(1f))
             }
             var name by remember { mutableStateOf<String?>(null) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HButton("zakończ i wyślij", { name = "" }, Modifier.weight(1f), primary = true)
-                HButton("wyrzuć", { RecordService.discard(ctx) })
+                HButton(t("zakończ i wyślij"), { name = "" }, Modifier.weight(1f), primary = true)
+                HButton(t("wyrzuć"), { RecordService.discard(ctx) })
             }
-            name?.let { n -> SaveDialog(n, title = "nazwa nagrania (puste = data)", allowBlank = true, onSave = { RecordService.stop(ctx, it); name = null }, onCancel = { name = null }) }
+            name?.let { n -> SaveDialog(n, title = t("nazwa nagrania (puste = data)"), allowBlank = true, onSave = { RecordService.stop(ctx, it); name = null }, onCancel = { name = null }) }
         }
     }
 }

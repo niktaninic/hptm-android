@@ -1,5 +1,6 @@
 package cloud.nikt.hptm
 
+import cloud.nikt.hptm.i18n.t
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -60,7 +61,7 @@ class RecordService : Service() {
     private fun start() {
         if (_state.value.recording) return
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "nagrywanie jazdy", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, t("nagrywanie jazdy"), NotificationManager.IMPORTANCE_LOW))
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         Recordings.init(this)
         Recordings.start()
@@ -98,7 +99,7 @@ class RecordService : Service() {
         stopSelf()
         when {
             id != null -> AppModel.flushRecordings()
-            save -> AppModel.message = "za krótkie nagranie, nic nie zapisałem"
+            save -> AppModel.message = t("za krótkie nagranie, nic nie zapisałem")
         }
     }
 
@@ -112,12 +113,12 @@ class RecordService : Service() {
         val stop = PendingIntent.getService(this, 11, Intent(this, RecordService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("nagrywam jazdę")
+            .setContentTitle(t("nagrywam jazdę"))
             .setContentText("${(s.meters / 1000 * 10).roundToInt() / 10.0} km · ${s.kmh.roundToInt()} km/h")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .addAction(0, "zakończ i wyślij", stop)
+            .addAction(0, t("zakończ i wyślij"), stop)
             .build()
     }
 

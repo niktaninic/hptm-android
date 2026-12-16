@@ -1,5 +1,6 @@
 package cloud.nikt.hptm
 
+import cloud.nikt.hptm.i18n.t
 import android.content.Context
 import cloud.nikt.hptm.ride.Samples
 import java.io.BufferedWriter
@@ -80,7 +81,7 @@ object Recordings {
     /** po padzie w trakcie nagrywania: to, co zdążyło się zapisać, idzie do wysłania */
     fun recoverInterrupted(recording: Boolean) {
         if (recording || !current.exists()) return
-        finish("przerwane nagranie " + SimpleDateFormat("dd.MM HH:mm", Locale.ROOT).format(Date(current.lastModified())), save = true)
+        finish(t("przerwane nagranie") + " " + SimpleDateFormat("dd.MM HH:mm", Locale.ROOT).format(Date(current.lastModified())), save = true)
     }
 
     fun pending(): List<String> =

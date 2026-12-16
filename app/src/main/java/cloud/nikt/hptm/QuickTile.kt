@@ -1,5 +1,6 @@
 package cloud.nikt.hptm
 
+import cloud.nikt.hptm.i18n.t
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import cloud.nikt.hptm.ride.Ride
@@ -37,9 +38,9 @@ class QuickTile : TileService() {
         }
         t.label = "HPTM"
         t.subtitle = when {
-            s.running && s.paused -> "pauza"
-            s.running -> s.position?.let { "${it.kmh.toInt()} km/h" } ?: "jedzie"
-            else -> "ostatnia trasa"
+            s.running && s.paused -> t("pauza")
+            s.running -> s.position?.let { "${it.kmh.toInt()} km/h" } ?: t("jedzie")
+            else -> t("ostatnia trasa")
         }
         t.updateTile()
     }

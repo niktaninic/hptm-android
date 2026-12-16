@@ -1,5 +1,6 @@
 package cloud.nikt.hptm.ui
 
+import cloud.nikt.hptm.i18n.t
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -45,11 +46,11 @@ class PointField(text: String = "", place: Place? = null) {
     var searching by mutableStateOf(false)
 }
 
-/** nazwy profili i klas dróg do pokazania (serwer i API mają angielskie klucze). */
-val PROFILE_LABELS = linkedMapOf("calm" to "spokojny", "normal" to "normalny", "crazy" to "wariat")
-val CLASS_LABELS = mapOf(
-    "city" to "miasto", "residential" to "osiedle", "local" to "lokalna",
-    "national" to "krajowa", "expressway" to "ekspresowa", "motorway" to "autostrada",
+/** profile and road class names to show (server and API use english keys). getters, so a language switch applies. */
+val PROFILE_LABELS get() = linkedMapOf("calm" to t("spokojny"), "normal" to t("normalny"), "crazy" to t("wariat"))
+val CLASS_LABELS get() = mapOf(
+    "city" to t("miasto"), "residential" to t("osiedle"), "local" to t("lokalna"),
+    "national" to t("krajowa"), "expressway" to t("ekspresowa"), "motorway" to t("autostrada"),
 )
 
 /** stan ekranów (żyje tyle co proces - po obrocie ekranu nic nie znika). */
@@ -64,6 +65,7 @@ object AppModel {
     fun init(ctx: Context) {
         if (::account.isInitialized) return
         app = ctx.applicationContext
+        cloud.nikt.hptm.i18n.I18n.init(app)
         account = Account(app)
         api = Api({ account.server }, { account.token })
         paired = account.paired
@@ -103,7 +105,7 @@ object AppModel {
     fun savePreset(name: String) = safely {
         val p = api.savePreset(Preset(name = name, base = profile, classes = classes))
         presets = api.presets(); preset = p.id
-        message = "zapisane jako „$name”"
+        message = t("zapisane jako „{name}”", "name" to name)
     }
     fun deletePreset(p: Preset) = safely {
         api.deletePreset(p.id); presets = api.presets()
@@ -135,11 +137,11 @@ object AppModel {
                         val samples = kotlinx.coroutines.withContext(Dispatchers.IO) { Recordings.samples(id) }
                         api.uploadRecording(id, Recordings.name(id), samples)
                         Recordings.done(id)
-                        message = "nagranie poszło na serwer - jest w Trasy → nagrane"
+                        message = t("nagranie poszło na serwer - jest w Trasy → nagrane")
                     } catch (e: ServerError) {
                         if (e.code in 400..499 && e.code != 401 && e.code != 408 && e.code != 429) {
                             Recordings.reject(id)
-                            message = "serwer odrzucił nagranie: ${e.message}"
+                            message = t("serwer odrzucił nagranie: {error}", "error" to e.message)
                         } else failed = true
                     } catch (_: Exception) {
                         failed = true // brak sieci itp.
@@ -231,7 +233,7 @@ object AppModel {
     }
 
     fun pair(link: String, name: String, model: String) {
-        val l = PairingLink.parse(link) ?: run { message = "to nie jest link parowania (hptm://pair?...)"; return }
+        val l = PairingLink.parse(link) ?: run { message = t("to nie jest link parowania (hptm://pair?...)"); return }
         pair(l.server, l.code, name, model)
     }
 
@@ -242,7 +244,7 @@ object AppModel {
         account.device = id
         account.name = name
         paired = true
-        message = "sparowano z ${account.server}"
+        message = t("sparowano z {server}", "server" to account.server)
         if (account.listen) MockService.listen(app)
         loadProfiles()
     }
@@ -261,7 +263,7 @@ object AppModel {
         if (account.listen) MockService.listen(app)
         safely {
             try { account.token = api.refreshToken() } catch (e: ServerError) {
-                if (e.code == 401) { logout(); message = "urządzenie usunięte w panelu - sparuj jeszcze raz"; return@safely }
+                if (e.code == 401) { logout(); message = t("urządzenie usunięte w panelu - sparuj jeszcze raz"); return@safely }
             }
             loadProfiles()
             loadScheduled()
@@ -276,7 +278,7 @@ object AppModel {
     fun cancelSchedule() = safely {
         api.cancelSchedule(account.device ?: return@safely)
         scheduled = null
-        message = "zaplanowany start anulowany"
+        message = t("zaplanowany start anulowany")
     }
 
     private suspend fun loadProfiles() {
@@ -290,7 +292,7 @@ object AppModel {
             p.searching = true
             try {
                 p.suggestions = api.search(q)
-                if (p.suggestions.isEmpty()) message = "nic nie znalazłem dla „$q”"
+                if (p.suggestions.isEmpty()) message = t("nic nie znalazłem dla „{q}”", "q" to q)
             } catch (e: Exception) { message = e.message } finally { p.searching = false }
         }
     }
@@ -304,7 +306,7 @@ object AppModel {
 
     private fun request(): RideRequest? {
         val pl = points.mapNotNull { it.place }
-        if (pl.size != points.size || pl.size < 2) { message = "wybierz miejsce dla każdego punktu (lupa → z listy)"; return null }
+        if (pl.size != points.size || pl.size < 2) { message = t("wybierz miejsce dla każdego punktu (lupa → z listy)"); return null }
         val departure = startAt?.atZone(ZoneId.systemDefault())?.toInstant()?.toString()
         return RideRequest(points = pl, profile = profile, classes = classes.ifEmpty { null }, loop = loop, roundTrip = roundTrip, departure = departure, greenWave = greenWave)
     }
@@ -330,7 +332,7 @@ object AppModel {
                 val dev = account.device ?: return@safely
                 api.schedule(dev, Scheduled(ride = r.id, at = later.toString()))
                 loadScheduled()
-                message = "ruszy ${whenText(later)} - serwer sam da znać"
+                message = t("ruszy {when} - serwer sam da znać", "when" to whenText(later))
             } else MockService.drive(ctx, api.ride(r.id))
         }
     }
@@ -350,7 +352,7 @@ object AppModel {
         val r = result ?: return emptyList()
         val st = stations ?: api.stations(r.id)
         stations = st
-        if (st.isEmpty()) message = "brak stacji przy tej trasie"
+        if (st.isEmpty()) message = t("brak stacji przy tej trasie")
         return st
     }
 
@@ -389,7 +391,7 @@ object AppModel {
             }
             t += 7200
         }
-        if (added == 0) { message = if (d < 9000) "trasa krótsza niż ~2,5 h - przerwa niepotrzebna" else "nie znalazłem stacji w miejscach przerw"; return@safely }
+        if (added == 0) { message = t(if (d < 9000) "trasa krótsza niż ~2,5 h - przerwa niepotrzebna" else "nie znalazłem stacji w miejscach przerw"); return@safely }
         request()?.let { result = api.compute(it) }
     }
 
@@ -404,7 +406,7 @@ object AppModel {
         val r = request() ?: return
         safely {
             api.saveRoute(SavedRoute(name = name, points = r.points, settings = RouteSettings(profile, r.classes, loop, roundTrip)))
-            message = "zapisano „$name”"
+            message = t("zapisano „{name}”", "name" to name)
             saved = api.routes()
         }
     }
@@ -414,7 +416,7 @@ object AppModel {
     fun whenText(i: Instant): String {
         val t = i.atZone(ZoneId.systemDefault())
         val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), t.toLocalDate())
-        val day = when (days) { 0L -> "dziś"; 1L -> "jutro"; else -> String.format(java.util.Locale.ROOT, "%d.%02d", t.dayOfMonth, t.monthValue) }
+        val day = when (days) { 0L -> t("dziś"); 1L -> t("jutro"); else -> String.format(java.util.Locale.ROOT, "%d.%02d", t.dayOfMonth, t.monthValue) }
         return String.format(java.util.Locale.ROOT, "%s %d:%02d", day, t.hour, t.minute)
     }
 

@@ -1,5 +1,6 @@
 package cloud.nikt.hptm.server
 
+import cloud.nikt.hptm.i18n.t
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,9 +29,9 @@ data class POI(val kind: String, val lat: Double, val lon: Double, val km: Doubl
 @Serializable
 data class POIList(val poi: List<POI> = emptyList(), val counts: Map<String, Int> = emptyMap())
 
-val POI_LABELS = linkedMapOf(
-    "signal" to "sygnalizacja", "stop" to "STOP", "give_way" to "ustąp", "rail" to "przejazd kolejowy",
-    "camera" to "fotoradar", "crossing" to "przejście",
+val POI_LABELS get() = linkedMapOf(
+    "signal" to t("sygnalizacja"), "stop" to "STOP", "give_way" to t("ustąp"), "rail" to t("przejazd kolejowy"),
+    "camera" to t("fotoradar"), "crossing" to t("przejście"),
 )
 
 /** zaplanowany start (serwer sam wyśle „jedź” o godzinie [at]). */
@@ -150,9 +151,9 @@ data class PairingLink(val server: String, val code: String) {
     }
 }
 
-/** tłok po ludzku (jak w panelu). */
-fun trafficLabel(l: Double) = when {
+/** how busy, in words (same as the panel). */
+fun trafficLabel(l: Double) = t(when {
     l < 0.2 -> "pusto"; l < 0.4 -> "zwyczajnie"; l < 0.6 -> "tłoczno"; l < 0.8 -> "duży ruch"; else -> "korki"
-}
+})
 
 val STOP_ICONS = mapOf("fuel" to "⛽", "break" to "☕", "stop" to "⏸")

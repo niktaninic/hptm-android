@@ -48,12 +48,12 @@ class RecordingsTest {
         Recordings.init(ctx)
         Recordings.pending().forEach { Recordings.done(it) }
         ride(40)
-        // pad: nikt nie wołał finish, a ostatnia linia jest urwana
+        // crash: nobody called finish, and the last line is cut off
         File(ctx.filesDir, "recordings/current.csv").appendText("140.0,52.3,21.0,1")
         Recordings.recoverInterrupted(recording = false)
         val ids = Recordings.pending()
         assertEquals(1, ids.size)
-        assertTrue(Recordings.name(ids[0]).startsWith("przerwane nagranie"))
-        assertEquals(40, Recordings.samples(ids[0]).t.size) // urwana linia pominięta
+        assertTrue(Recordings.name(ids[0]).startsWith(cloud.nikt.hptm.i18n.t("przerwane nagranie")))
+        assertEquals(40, Recordings.samples(ids[0]).t.size) // the cut-off line is skipped
     }
 }

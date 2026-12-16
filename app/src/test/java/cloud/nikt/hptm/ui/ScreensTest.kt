@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import cloud.nikt.hptm.Control
+import cloud.nikt.hptm.i18n.I18n
 import cloud.nikt.hptm.ride.Demo
 import cloud.nikt.hptm.ride.Position
 import cloud.nikt.hptm.ride.Segment
@@ -28,8 +29,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * wygląd apki bez telefonu: Robolectric renderuje ekrany na JVM (bez mapy - MapLibre potrzebuje prawdziwego GPU),
- * Roborazzi zapisuje zrzuty do app/src/test/zrzuty/.
+ * how the app looks without a phone: Robolectric renders the screens on the JVM (no map - MapLibre needs a real GPU),
+ * Roborazzi saves screenshots to app/src/test/zrzuty/ (polish) and app/src/test/zrzuty/en/ (english).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -39,16 +40,28 @@ class ScreensTest {
 
     @Before fun setUp() {
         AppModel.init(ApplicationProvider.getApplicationContext())
+        I18n.set("pl", save = false) // robolectric runs in en-US
         AppModel.updateMapMode(false)
         AppModel.paired = true
         AppModel.profiles = Profiles(mapOf("normal" to ProfileInfo()), emptyList(), mapOf("poi" to true, "traffic" to true))
+    }
+
+    /** no server in tests, so loads fail - hide that notice, it's noise in the screenshots */
+    private fun shot(path: String) {
+        compose.waitForIdle()
+        AppModel.message = null
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(path)
     }
 
     private fun show() = compose.setContent {
         HptmTheme(AppModel.accent) { Surface(color = MaterialTheme.colorScheme.background) { HptmApp() } }
     }
 
-    @Test fun formAndResult() {
+    @Test fun formAndResult() = formAndResult("src/test/zrzuty")
+    @Test fun formAndResultEn() { I18n.set("en", save = false); formAndResult("src/test/zrzuty/en") }
+
+    private fun formAndResult(dir: String) {
         AppModel.points[0].text = "Warszawa, Marszałkowska"; AppModel.points[0].place = Place("Warszawa", lat = 52.2297, lon = 21.0122)
         AppModel.points[1].text = "Łódź, Piotrkowska"; AppModel.points[1].place = Place("Łódź", lat = 51.7592, lon = 19.4560)
         AppModel.result = RideResult(
@@ -61,30 +74,39 @@ class ScreensTest {
             mapOf("signal" to 32, "crossing" to 40, "give_way" to 21, "stop" to 5, "rail" to 1, "camera" to 2),
         )
         show()
-        compose.onRoot().captureRoboImage("src/test/zrzuty/jazda-wynik.png")
+        shot("$dir/jazda-wynik.png")
     }
 
-    @Test fun riding() {
+    @Test fun riding() = riding("src/test/zrzuty")
+    @Test fun ridingEn() { I18n.set("en", save = false); riding("src/test/zrzuty/en") }
+
+    private fun riding(dir: String) {
         val ride = Demo.circle(52.2297, 21.0122).copy(id = "r2", name = "Warszawa → Kraków", segments = listOf(Segment(0.0, "DK91", 90, "primary")))
         Control.update {
             it.copy(ride = ride, running = true, rate = 2.0, position = Position(52.23, 21.01, 25.0, 160.0, 3.0, 20.0, ride.duration * 0.37, 0.37, 0))
         }
         show()
-        compose.onRoot().captureRoboImage("src/test/zrzuty/jazda-w-trakcie.png")
+        shot("$dir/jazda-w-trakcie.png")
         Control.update { Control.State() }
     }
 
-    @Test fun routes() {
+    @Test fun routes() = routes("src/test/zrzuty", "TRASY")
+    @Test fun routesEn() { I18n.set("en", save = false); routes("src/test/zrzuty/en", "ROUTES") }
+
+    private fun routes(dir: String, tab: String) {
         show()
-        compose.onNodeWithText("TRASY").performClick()
-        compose.onRoot().captureRoboImage("src/test/zrzuty/trasy.png")
+        compose.onNodeWithText(tab).performClick()
+        shot("$dir/trasy.png")
     }
 
-    @Test fun settings() {
+    @Test fun settings() = settings("src/test/zrzuty", "USTAWIENIA")
+    @Test fun settingsEn() { I18n.set("en", save = false); settings("src/test/zrzuty/en", "SETTINGS") }
+
+    private fun settings(dir: String, tab: String) {
         AppModel.updateAccent("neon")
         show()
-        compose.onNodeWithText("USTAWIENIA").performClick()
-        compose.onRoot().captureRoboImage("src/test/zrzuty/ustawienia.png")
+        compose.onNodeWithText(tab).performClick()
+        shot("$dir/ustawienia.png")
         AppModel.updateAccent("znak")
     }
 }

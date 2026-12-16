@@ -1,5 +1,6 @@
 package cloud.nikt.hptm.ui
 
+import cloud.nikt.hptm.i18n.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -55,7 +56,7 @@ fun SpeedChart(data: List<List<Double>>, modifier: Modifier = Modifier) {
             pick?.let { i ->
                 val d = data[i]
                 Text(
-                    String.format(Locale.ROOT, "km %.1f · %d km/h", d[0], d[1].toInt()) + if (d.getOrElse(2) { 0.0 } > 0) " · limit ${d[2].toInt()}" else "",
+                    String.format(Locale.ROOT, "km %.1f · %d km/h", d[0], d[1].toInt()) + if (d.getOrElse(2) { 0.0 } > 0) " · " + t("limit") + " ${d[2].toInt()}" else "",
                     fontSize = 11.sp, fontFamily = Mono,
                 )
             }
@@ -98,7 +99,7 @@ fun SpeedChart(data: List<List<Double>>, modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
             Text("0", fontSize = 10.sp, fontFamily = Mono, color = Hp.faint)
             Spacer(Modifier.weight(1f))
-            Text("${top.toInt()} km/h max skali · ${maxKm.toInt()} km", fontSize = 10.sp, fontFamily = Mono, color = Hp.faint)
+            Text(t("{v} km/h max skali", "v" to top.toInt()) + " · ${maxKm.toInt()} km", fontSize = 10.sp, fontFamily = Mono, color = Hp.faint)
         }
     }
 }

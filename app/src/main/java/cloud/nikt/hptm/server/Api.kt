@@ -1,5 +1,6 @@
 package cloud.nikt.hptm.server
 
+import cloud.nikt.hptm.i18n.t
 import cloud.nikt.hptm.ride.Ride
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,6 +35,7 @@ class Api(
     private fun request(path: String): Request.Builder {
         val b = Request.Builder().url(server().trimEnd('/') + path)
         token()?.let { b.header("Authorization", it) }
+        b.header("Accept-Language", cloud.nikt.hptm.i18n.I18n.lang) // server messages in the app's language
         return b
     }
 
@@ -44,7 +46,7 @@ class Api(
                 val msg = try {
                     json.parseToJsonElement(body).jsonObject["message"]?.jsonPrimitive?.content
                 } catch (_: Exception) { null }
-                throw ServerError(resp.code, msg ?: "serwer odpowiedział ${resp.code}")
+                throw ServerError(resp.code, msg ?: t("serwer odpowiedział {code}", "code" to resp.code))
             }
             body
         }

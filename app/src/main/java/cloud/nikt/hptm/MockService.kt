@@ -1,5 +1,6 @@
 package cloud.nikt.hptm
 
+import cloud.nikt.hptm.i18n.t
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -91,7 +92,7 @@ class MockService : Service() {
         try {
             m.enable()
         } catch (e: SecurityException) {
-            Control.update { it.copy(running = false, error = "wybierz HPTM w Opcjach programisty jako aplikację do pozorowania lokalizacji") }
+            Control.update { it.copy(running = false, error = t("wybierz HPTM w Opcjach programisty jako aplikację do pozorowania lokalizacji")) }
             reportNow("error")
             return
         }
@@ -111,7 +112,7 @@ class MockService : Service() {
                 try {
                     m.push(p)
                 } catch (e: SecurityException) {
-                    Control.update { it.copy(error = "pozorowanie wyłączone w Opcjach programisty") }
+                    Control.update { it.copy(error = t("pozorowanie wyłączone w Opcjach programisty")) }
                     stopRide()
                     break
                 }
@@ -209,7 +210,7 @@ class MockService : Service() {
                 val ride = api.ride(c.ride)
                 scope.launch(Dispatchers.Main) { start(ride, c.fromS, c.rate.takeIf { it > 0 }) }
             } catch (e: Exception) {
-                Control.update { it.copy(error = "nie udało się pobrać przebiegu: ${e.message}") }
+                Control.update { it.copy(error = t("nie udało się pobrać przebiegu: {error}", "error" to e.message)) }
                 reportNow("error")
             }
             "pause" -> scope.launch(Dispatchers.Main) { pause() }
@@ -261,7 +262,7 @@ class MockService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Pozorowanie", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, t("Pozorowanie"), NotificationManager.IMPORTANCE_LOW))
         nm.deleteNotificationChannel("pozorowanie") // kanał ze starej wersji
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
@@ -274,10 +275,10 @@ class MockService : Service() {
         val s = Control.state.value
         val p = s.position
         val text = when {
-            !s.running -> if (s.connected) "czekam na polecenia z panelu" else "łączę z serwerem..."
+            !s.running -> if (s.connected) t("czekam na polecenia z panelu") else t("łączę z serwerem...")
             p == null -> "Start…"
-            s.finished -> "na miejscu"
-            else -> "${p.kmh.roundToInt()} km/h · ${(p.progress * 100).roundToInt()}%" + if (s.paused) " · pauza" else ""
+            s.finished -> t("na miejscu")
+            else -> "${p.kmh.roundToInt()} km/h · ${(p.progress * 100).roundToInt()}%" + if (s.paused) " · " + t("pauza") else ""
         }
         fun action(a: String, code: Int) = PendingIntent.getService(
             this, code, Intent(this, MockService::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE,
@@ -290,10 +291,10 @@ class MockService : Service() {
             .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         if (s.running) {
-            b.addAction(0, if (s.paused) "Jedź" else "Pauza", action(ACTION_TOGGLE_PAUSE, 1))
-            b.addAction(0, "Stop", action(ACTION_STOP, 2))
+            b.addAction(0, if (s.paused) t("Jedź") else t("Pauza"), action(ACTION_TOGGLE_PAUSE, 1))
+            b.addAction(0, t("Stop"), action(ACTION_STOP, 2))
         } else {
-            b.addAction(0, "Wyłącz", action(ACTION_SHUTDOWN, 3))
+            b.addAction(0, t("Wyłącz"), action(ACTION_SHUTDOWN, 3))
         }
         return b.build()
     }
