@@ -15,7 +15,6 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import cloud.nikt.hptm.ride.Samples
 import cloud.nikt.hptm.ui.AppModel
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -25,6 +24,7 @@ import com.google.android.gms.location.Priority
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlin.math.roundToInt
 
 /**
@@ -35,14 +35,10 @@ import kotlin.math.roundToInt
 class RecordService : Service() {
     data class State(val recording: Boolean = false, val points: Int = 0, val meters: Double = 0.0, val startedAt: Long = 0, val kmh: Double = 0.0)
 
-    private val t = ArrayList<Double>()
-    private val lat = ArrayList<Double>()
-    private val lon = ArrayList<Double>()
-    private val v = ArrayList<Double>()
-    private val heading = ArrayList<Double>()
-    private val acc = ArrayList<Double>()
-    private val alt = ArrayList<Double>()
+    // próbki lecą od razu na dysk (Recordings), tu tylko to, co trzeba do liczenia na bieżąco
     private var last: Location? = null
+    private var lastT = Double.NEGATIVE_INFINITY
+    private var lastHeading = 0.0
 
     private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val callback = object : LocationCallback() {
@@ -66,8 +62,10 @@ class RecordService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "nagrywanie jazdy", NotificationManager.IMPORTANCE_LOW))
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        listOf(t, lat, lon, v, heading, acc, alt).forEach { it.clear() }
+        Recordings.init(this)
+        Recordings.start()
         last = null
+        lastT = Double.NEGATIVE_INFINITY
         _state.value = State(recording = true, startedAt = System.currentTimeMillis())
         val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000).setMinUpdateIntervalMillis(1000).build()
         client.requestLocationUpdates(req, callback, Looper.getMainLooper())
@@ -77,31 +75,30 @@ class RecordService : Service() {
         val mock = if (android.os.Build.VERSION.SDK_INT >= 31) l.isMock else @Suppress("DEPRECATION") l.isFromMockProvider
         if (mock) return // to nasze własne pozorowanie, nie prawdziwa jazda
         val sec = l.elapsedRealtimeNanos / 1e9
-        if (t.isNotEmpty() && sec <= t.last()) return
+        if (sec <= lastT) return
         val prev = last
-        t += sec; lat += l.latitude; lon += l.longitude
-        v += if (l.hasSpeed()) l.speed.toDouble() else 0.0
-        heading += if (l.hasBearing()) l.bearing.toDouble() else heading.lastOrNull() ?: 0.0
-        acc += if (l.hasAccuracy()) l.accuracy.toDouble() else 5.0
-        alt += if (l.hasAltitude()) l.altitude else 0.0
+        val v = if (l.hasSpeed()) l.speed.toDouble() else 0.0
+        if (l.hasBearing()) lastHeading = l.bearing.toDouble()
+        Recordings.append(
+            sec, l.latitude, l.longitude, v, lastHeading,
+            if (l.hasAccuracy()) l.accuracy.toDouble() else 5.0, if (l.hasAltitude()) l.altitude else 0.0,
+        )
+        lastT = sec
         last = l
-        val s = _state.value
-        _state.value = s.copy(points = t.size, meters = s.meters + (prev?.distanceTo(l)?.toDouble() ?: 0.0), kmh = v.last() * 3.6)
-        if (t.size % 5 == 0) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+        _state.update { it.copy(points = it.points + 1, meters = it.meters + (prev?.distanceTo(l)?.toDouble() ?: 0.0), kmh = v * 3.6) }
+        if (_state.value.points % 5 == 0) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
     }
 
     private fun finish(name: String, save: Boolean) {
         client.removeLocationUpdates(callback)
-        val samples = if (save && t.size >= 10) Samples(
-            t.toDoubleArray(), lat.toDoubleArray(), lon.toDoubleArray(), v.toDoubleArray(),
-            heading.toDoubleArray(), acc.toDoubleArray(), alt.toDoubleArray(),
-        ) else null
+        // najpierw dysk, potem sieć: nagranie jest bezpieczne, zanim cokolwiek spróbuje je wysłać
+        val id = Recordings.finish(name, save)
         _state.value = State()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
         when {
-            samples != null -> AppModel.uploadRecording(name, samples)
-            save -> AppModel.message = "za krótkie nagranie, nic nie wysłałem"
+            id != null -> AppModel.flushRecordings()
+            save -> AppModel.message = "za krótkie nagranie, nic nie zapisałem"
         }
     }
 

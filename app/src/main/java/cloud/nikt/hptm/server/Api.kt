@@ -121,8 +121,9 @@ class Api(
 
     /** stacje paliw wzdłuż policzonego przebiegu. */
     /** nagrana prawdziwa jazda → przebieg na serwerze (zwraca jego id) */
-    suspend fun uploadRecording(name: String, samples: cloud.nikt.hptm.ride.Samples): String {
+    suspend fun uploadRecording(id: String, name: String, samples: cloud.nikt.hptm.ride.Samples): String {
         val body = kotlinx.serialization.json.buildJsonObject {
+            put("id", kotlinx.serialization.json.JsonPrimitive(id))
             put("name", kotlinx.serialization.json.JsonPrimitive(name))
             put("samples", Ride.json.encodeToJsonElement(cloud.nikt.hptm.ride.Samples.serializer(), samples))
         }

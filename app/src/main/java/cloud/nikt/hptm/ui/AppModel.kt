@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import cloud.nikt.hptm.MockService
+import cloud.nikt.hptm.RecordService
+import cloud.nikt.hptm.Recordings
 import cloud.nikt.hptm.server.Account
 import cloud.nikt.hptm.server.Api
 import cloud.nikt.hptm.server.POIList
@@ -111,12 +113,53 @@ object AppModel {
     // --- nagrane jazdy
     var recorded by mutableStateOf<List<Recorded>>(emptyList())
     fun loadRecorded() = scope.launch { runCatching { recorded = api.recorded() } }
-    fun uploadRecording(name: String, samples: cloud.nikt.hptm.ride.Samples) = safely {
-        val id = api.uploadRecording(name, samples)
-        recorded = api.recorded()
-        message = "nagranie poszło na serwer - jest w Trasy → nagrane"
-        if (id.isEmpty()) message = "serwer nie oddał id nagrania"
+    /** nagrania czekające na wysłanie (pliki w Recordings) i odrzucone przez serwer */
+    var pendingRecordings by mutableStateOf(0)
+    var rejectedRecordings by mutableStateOf(0)
+    private var flushJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * wysyła wszystko, co czeka na dysku. brak sieci / serwer leży → próbuje dalej co 30 s, 1, 2, 4… max 15 min,
+     * dopóki coś zostało. serwer mówi „nie” (4xx) → plik zostaje jako odrzucony, nie męczymy.
+     */
+    fun flushRecordings() {
+        Recordings.init(app)
+        refreshPending()
+        if (flushJob?.isActive == true || !paired) return
+        flushJob = scope.launch {
+            var wait = 30_000L
+            while (Recordings.pending().isNotEmpty()) {
+                var failed = false
+                for (id in Recordings.pending()) {
+                    try {
+                        val samples = kotlinx.coroutines.withContext(Dispatchers.IO) { Recordings.samples(id) }
+                        api.uploadRecording(id, Recordings.name(id), samples)
+                        Recordings.done(id)
+                        message = "nagranie poszło na serwer - jest w Trasy → nagrane"
+                    } catch (e: ServerError) {
+                        if (e.code in 400..499 && e.code != 401 && e.code != 408 && e.code != 429) {
+                            Recordings.reject(id)
+                            message = "serwer odrzucił nagranie: ${e.message}"
+                        } else failed = true
+                    } catch (_: Exception) {
+                        failed = true // brak sieci itp.
+                    }
+                    refreshPending()
+                }
+                if (!failed) break
+                kotlinx.coroutines.delay(wait)
+                wait = (wait * 2).coerceAtMost(15 * 60_000L)
+            }
+            runCatching { recorded = api.recorded() }
+            refreshPending()
+        }
     }
+
+    private fun refreshPending() {
+        pendingRecordings = Recordings.pending().size
+        rejectedRecordings = Recordings.rejected()
+    }
+
     fun playRecorded(ctx: Context, r: Recorded) = safely { MockService.drive(ctx, api.ride(r.id)) }
 
     /** kolor akcentu (jak w panelu) */
@@ -211,7 +254,10 @@ object AppModel {
     }
 
     fun onLaunch() {
+        Recordings.init(app)
+        Recordings.recoverInterrupted(RecordService.state.value.recording)
         if (!account.paired) return
+        flushRecordings()
         if (account.listen) MockService.listen(app)
         safely {
             try { account.token = api.refreshToken() } catch (e: ServerError) {

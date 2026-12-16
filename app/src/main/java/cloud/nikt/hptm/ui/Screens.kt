@@ -685,6 +685,18 @@ private fun RecordCard() {
     val a = MaterialTheme.colorScheme.primary
     val hasLocation = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     SectionTitle("01", "nagraj jazdę")
+    if (AppModel.pendingRecordings > 0 || AppModel.rejectedRecordings > 0) {
+        Row(Modifier.fillMaxWidth().border(1.dp, Hp.hold).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                buildString {
+                    if (AppModel.pendingRecordings > 0) append("${AppModel.pendingRecordings} nagr. czeka na wysłanie (leżą na telefonie, nic nie zginie)")
+                    if (AppModel.rejectedRecordings > 0) append((if (isNotEmpty()) " · " else "") + "${AppModel.rejectedRecordings} odrzucone przez serwer")
+                },
+                Modifier.weight(1f).padding(vertical = 8.dp), fontSize = 13.sp,
+            )
+            if (AppModel.pendingRecordings > 0) TextButton(onClick = { AppModel.flushRecordings() }) { Text("WYŚLIJ", style = MaterialTheme.typography.labelLarge) }
+        }
+    }
     if (!rec.recording) {
         Text("jedziesz naprawdę, apka zapisuje gps co sekundę, potem odtworzysz to na dowolnym telefonie. pozorowanie musi być wtedy wyłączone.", fontSize = 13.sp, color = Hp.dim)
         HButton(
