@@ -214,7 +214,8 @@ fun Sheet(cells: List<Pair<String, String>>, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().border(1.dp, Hp.line)) {
         cells.forEachIndexed { i, (v, l) ->
             if (i > 0) Box(Modifier.width(1.dp).height(52.dp).background(Hp.line))
-            Stat(v, l, Modifier.weight(1f).padding(horizontal = 9.dp, vertical = 8.dp), size = 16.sp)
+            // longer values get more room (like the panel), otherwise "1 h 45 min" gets cut next to "74"
+            Stat(v, l, Modifier.weight(maxOf(4, v.length).toFloat()).padding(horizontal = 9.dp, vertical = 8.dp), size = 16.sp)
         }
     }
 }

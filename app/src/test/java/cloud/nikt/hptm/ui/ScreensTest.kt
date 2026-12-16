@@ -9,7 +9,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import cloud.nikt.hptm.Control
 import cloud.nikt.hptm.i18n.I18n
-import cloud.nikt.hptm.ride.Demo
+import cloud.nikt.hptm.ride.Ride
+import cloud.nikt.hptm.ride.Samples
 import cloud.nikt.hptm.ride.Position
 import cloud.nikt.hptm.ride.Segment
 import cloud.nikt.hptm.server.POI
@@ -19,6 +20,18 @@ import cloud.nikt.hptm.server.ProfileInfo
 import cloud.nikt.hptm.server.Profiles
 import cloud.nikt.hptm.server.RideResult
 import cloud.nikt.hptm.server.RideSummary
+import cloud.nikt.hptm.server.Recorded
+import cloud.nikt.hptm.server.RouteSettings
+import cloud.nikt.hptm.server.SavedRoute
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.robolectric.Shadows.shadowOf
+import kotlin.math.atan2
+import kotlin.math.cos
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Before
 import org.junit.Rule
@@ -38,12 +51,42 @@ import org.robolectric.annotation.GraphicsMode
 class ScreensTest {
     @get:Rule val compose = createComposeRule()
 
+    /** a real Warszawa → Łódź drive computed by the server (src/test/resources), so every screen tells the same story */
+    private val trip = Json.parseToJsonElement(javaClass.classLoader!!.getResource("warszawa-lodz.json")!!.readText()).jsonObject
+    private val line = trip["line"]!!.jsonArray.map { p -> p.jsonArray.map { it.jsonPrimitive.double } }
+    private val speed = trip["speed"]!!.jsonArray.map { p -> p.jsonArray.map { it.jsonPrimitive.double } }
+    private val summary = trip["summary"]!!.jsonObject.let { o ->
+        fun d(k: String) = o[k]!!.jsonPrimitive.double
+        RideSummary(d("length_m"), d("duration_s"), d("vmax_kmh"), d("avg_kmh"), o["stops"]!!.jsonPrimitive.int, "valhalla", d("traffic"), o["overtakes"]!!.jsonPrimitive.int)
+    }
+    private val warszawa = Place("Warszawa, Plac Defilad", lat = 52.2297, lon = 21.0122)
+    private val lodz = Place("Łódź, Piotrkowska", lat = 51.7592, lon = 19.4560)
+
     @Before fun setUp() {
-        AppModel.init(ApplicationProvider.getApplicationContext())
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        // the phone is set up the way the readme says: location and notifications allowed
+        shadowOf(app).grantPermissions(
+            android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            android.Manifest.permission.POST_NOTIFICATIONS,
+        )
+        AppModel.init(app)
         I18n.set("pl", save = false) // robolectric runs in en-US
         AppModel.updateMapMode(false)
+        // paired with a server that doesn't resolve (.example is reserved), so loads fail fast and nothing leaves the machine
+        AppModel.account.server = "https://hptm.example"
+        AppModel.account.name = "Pixel 9"
         AppModel.paired = true
+        Control.update { it.copy(connected = true) }
         AppModel.profiles = Profiles(mapOf("normal" to ProfileInfo()), emptyList(), mapOf("poi" to true, "traffic" to true))
+        AppModel.saved = listOf(SavedRoute("s1", "Warszawa → Łódź", listOf(warszawa, lodz), RouteSettings("normal")))
+        AppModel.points[0].text = warszawa.name; AppModel.points[0].place = warszawa
+        AppModel.points[1].text = lodz.name; AppModel.points[1].place = lodz
+    }
+
+    /** user data, but it'd look odd in polish on the english screenshots */
+    private fun recorded() {
+        val name = if (I18n.lang == "pl") "dojazd 16.12 08:10" else "commute 16.12 08:10"
+        AppModel.recorded = listOf(Recorded("n1", name, RideSummary(lengthM = 12400.0, durationS = 1210.0)))
     }
 
     /** no server in tests, so loads fail - hide that notice, it's noise in the screenshots */
@@ -62,16 +105,10 @@ class ScreensTest {
     @Test fun formAndResultEn() { I18n.set("en", save = false); formAndResult("src/test/zrzuty/en") }
 
     private fun formAndResult(dir: String) {
-        AppModel.points[0].text = "Warszawa, Marszałkowska"; AppModel.points[0].place = Place("Warszawa", lat = 52.2297, lon = 21.0122)
-        AppModel.points[1].text = "Łódź, Piotrkowska"; AppModel.points[1].place = Place("Łódź", lat = 51.7592, lon = 19.4560)
-        AppModel.result = RideResult(
-            id = "r1", name = "Warszawa → Łódź",
-            summary = RideSummary(lengthM = 34200.0, durationS = 2460.0, vmaxKmh = 118.0, avgKmh = 50.0, stops = 6, source = "valhalla"),
-            speed = (0..200).map { i -> val km = i * 0.17; val lim = if (km < 6) 50.0 else 90.0; listOf(km, lim * (0.8 + 0.2 * kotlin.math.sin(i / 6.0)), lim) },
-        )
+        AppModel.result = RideResult(id = "r1", name = "Warszawa → Łódź", summary = summary, line = line, speed = speed)
         AppModel.poi["r1"] = POIList(
-            listOf(POI("signal", 54.1, 18.7)),
-            mapOf("signal" to 32, "crossing" to 40, "give_way" to 21, "stop" to 5, "rail" to 1, "camera" to 2),
+            listOf(POI("signal", 52.2, 20.9)),
+            mapOf("signal" to 14, "stop" to 4, "give_way" to 4, "rail" to 5, "camera" to 5, "crossing" to 5),
         )
         show()
         shot("$dir/jazda-wynik.png")
@@ -80,20 +117,36 @@ class ScreensTest {
     @Test fun riding() = riding("src/test/zrzuty")
     @Test fun ridingEn() { I18n.set("en", save = false); riding("src/test/zrzuty/en") }
 
+    /** the same drive, 37% in: samples along the real line, spread over the real duration */
     private fun riding(dir: String) {
-        val ride = Demo.circle(52.2297, 21.0122).copy(id = "r2", name = "Warszawa → Kraków", segments = listOf(Segment(0.0, "DK91", 90, "primary")))
+        val n = line.size
+        val total = summary.durationS
+        val heading = DoubleArray(n) { i ->
+            val a = line[maxOf(0, i - 1)]; val b = line[minOf(n - 1, maxOf(1, i))]
+            (Math.toDegrees(atan2((b[1] - a[1]) * cos(Math.toRadians(a[0])), b[0] - a[0])) + 360) % 360
+        }
+        val ride = Ride(
+            id = "r1", name = "Warszawa → Łódź",
+            samples = Samples(
+                t = DoubleArray(n) { total * it / (n - 1) }, lat = DoubleArray(n) { line[it][0] }, lon = DoubleArray(n) { line[it][1] },
+                v = DoubleArray(n) { summary.avgKmh / 3.6 }, heading = heading, accuracy = DoubleArray(n) { 3.5 }, alt = DoubleArray(n) { 110.0 },
+            ),
+            segments = listOf(Segment(0.0, "", 70, "national")),
+        )
+        val i = (n * 0.37).toInt()
         Control.update {
-            it.copy(ride = ride, running = true, rate = 2.0, position = Position(52.23, 21.01, 25.0, 160.0, 3.0, 20.0, ride.duration * 0.37, 0.37, 0))
+            it.copy(ride = ride, running = true, rate = 2.0, position = Position(line[i][0], line[i][1], 60 / 3.6, heading[i], 3.5, 110.0, total * 0.37, 0.37, 0))
         }
         show()
         shot("$dir/jazda-w-trakcie.png")
-        Control.update { Control.State() }
+        Control.update { Control.State(connected = true) }
     }
 
     @Test fun routes() = routes("src/test/zrzuty", "TRASY")
     @Test fun routesEn() { I18n.set("en", save = false); routes("src/test/zrzuty/en", "ROUTES") }
 
     private fun routes(dir: String, tab: String) {
+        recorded()
         show()
         compose.onNodeWithText(tab).performClick()
         shot("$dir/trasy.png")
